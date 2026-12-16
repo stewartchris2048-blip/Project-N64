@@ -21,6 +21,7 @@ var wheel_angles: Array[float] = [0.0,0.0,0.0,0.0]
 var model: Node3D
 var spawn: Transform3D
 var grounded: int = 0
+var omega: Array[float] = [0.0,0.0,0.0,0.0]
 
 func _ready() -> void:
 	drift_mode = bool(get_tree().get_meta("drift_mode",false))
@@ -104,6 +105,7 @@ func reset_car() -> void:
 	linear_velocity = Vector3.ZERO
 	angular_velocity = Vector3.ZERO
 	steer = 0.0
+	omega = [0.0,0.0,0.0,0.0]
 
 func _physics_process(delta: float) -> void:
 	var target: float = float(Input.is_physical_key_pressed(KEY_A))-float(Input.is_physical_key_pressed(KEY_D))
@@ -119,12 +121,12 @@ func _physics_process(delta: float) -> void:
 		throttle = maxf(throttle,maxf(0.0,Input.get_joy_axis(id,JOY_AXIS_TRIGGER_RIGHT)))
 		brake = maxf(brake,maxf(0.0,Input.get_joy_axis(id,JOY_AXIS_TRIGGER_LEFT)))
 		handbrake = handbrake or Input.is_joy_button_pressed(id,JOY_BUTTON_A)
-	steer = move_toward(steer,target,delta*3.0)
+	steer = move_toward(steer,target,delta*2.4)
 	var up: Vector3 = global_basis.y.normalized()
 	var forward: Vector3 = -global_basis.z.normalized()
 	var speed: float = linear_velocity.length()
-	var max_steer: float = lerpf(0.95,0.40,clampf(speed/60.0,0.0,1.0)) if drift_mode else lerpf(0.52,0.105,clampf(speed/60.0,0.0,1.0))
-	var drive: float = (21000.0 if drift_mode else 14500.0)*throttle*clampf(1.0-speed/79.0,0.0,1.0)
+	var max_steer: float = lerpf(0.85,0.30,clampf(speed/45.0,0.0,1.0)) if drift_mode else lerpf(0.55,0.12,clampf(speed/40.0,0.0,1.0))
+	var drive: float = minf(11000.0 if drift_mode else 9500.0,(260000.0 if drift_mode else 210000.0)/maxf(speed,5.0))*throttle
 	var space := get_world_3d().direct_space_state
 	grounded = 0
 	for i in range(4):
@@ -145,40 +147,47 @@ func _physics_process(delta: float) -> void:
 				travel = clampf(origin.distance_to(point)-RADIUS,ride-MAX_TRAVEL,ride+MAX_TRAVEL)
 				var comp: float = ride-travel
 				var arm: Vector3 = point-global_position
-				var contact_velocity: Vector3 = linear_velocity+angular_velocity.cross(arm)
+				var contact_velocity: Vector3 = linear_velocity+angular_velocity.cross(arm-global_basis*center_of_mass)
 				var spring_force: float = clampf(SPRING*comp-DAMPER*contact_velocity.dot(up),0.0,16000.0)
-				apply_force(up*spring_force,origin-global_position)
+				apply_force(normal*spring_force,origin-global_position)
 				var tire_forward: Vector3 = forward.rotated(up,steer*max_steer if i<2 else 0.0)
 				tire_forward = (tire_forward-normal*tire_forward.dot(normal)).normalized()
 				var tire_right: Vector3 = tire_forward.cross(normal).normalized()
 				var longitudinal: float = contact_velocity.dot(tire_forward)
 				var lateral: float = contact_velocity.dot(tire_right)
-				var grip: float = (1.28 if i<2 else 0.88) if drift_mode else 1.18
+				var grip: float = 1.12 if drift_mode else 1.15
 				var collider: Object = hit["collider"]
 				if collider != null and collider.has_meta("grass") and not get_parent().call("on_asphalt",point):
 					grip = 0.48
-				if handbrake and i>=2:
-					grip *= 0.18
-				var lateral_force: float = -lateral*(1800.0 if drift_mode and i>=2 else 3900.0)
-				if drift_mode and i>=2:
-					lateral_force *= lerpf(1.0,0.40,throttle)
-				var long_force: float = drive*(0.0 if i<2 else 0.5) if drift_mode else drive*(0.22 if i<2 else 0.28)
-				if brake>0.01:
-					if absf(longitudinal)>0.8 or speed>2.0:
-						long_force -= clampf(longitudinal*6000.0,-4800.0,4800.0)*brake
-					elif throttle<0.01:
-						long_force -= 650.0*brake
-				if handbrake and i>=2:
-					long_force = -clampf(longitudinal*9000.0,-10000.0,10000.0)
-				long_force -= longitudinal*22.0
-				var force := tire_forward*long_force+tire_right*lateral_force
-				if handbrake and i>=2:
-					force = tire_forward*clampf(long_force,-spring_force*0.85,spring_force*0.85)+tire_right*clampf(lateral_force,-spring_force*grip,spring_force*grip)
-				else:
-					force = force.limit_length(spring_force*grip)
-				apply_force(force,arm)
-				if not (handbrake and i>=2):
-					wheel_angles[i] -= (longitudinal+ (throttle*12.0 if drift_mode and i>=2 else 0.0))/RADIUS*delta
+				# Load sensitivity and combined slip; integrate wheel inertia in substeps.
+				var capacity: float = grip*spring_force*clampf(pow(maxf(spring_force,100.0)/3700.0,-0.10),0.8,1.2)
+				var drive_share: float = (0.0 if i<2 else 0.5) if drift_mode else (0.22 if i<2 else 0.28)
+				var torque: float = drive*drive_share*RADIUS
+				if brake>0.01 and speed<0.8 and throttle<0.01:
+					torque -= 450.0*brake
+				var total_force := Vector2.ZERO
+				var dt: float = delta/12.0
+				for step in range(12):
+					var locked: bool = handbrake and i>=2
+					if locked:
+						omega[i] = 0.0
+					var slip: float = (omega[i]*RADIUS-longitudinal)/maxf(absf(longitudinal),3.0)
+					var angle: float = atan2(lateral,maxf(absf(longitudinal),2.5))
+					var demand := Vector2(slip*8.0,-angle*5.0)
+					var magnitude: float = demand.length()
+					var response: float = tanh(magnitude)*lerpf(1.0,0.78,clampf((magnitude-1.4)/4.0,0.0,1.0))
+					var tire := demand.normalized()*capacity*response
+					if locked:
+						var slide := Vector2(-longitudinal,-lateral)
+						tire = slide.normalized()*capacity*0.78*minf(slide.length()/2.0,1.0)
+					else:
+						var next: float = omega[i]+(torque-tire.x*RADIUS)*dt/2.0
+						if speed>=0.8:
+							next = move_toward(next,0.0,brake*(1900.0 if i<2 else 1100.0)*dt/2.0)
+						omega[i] = clampf(next,-250.0,350.0)
+					total_force += tire/12.0
+				apply_force(tire_forward*(total_force.x-longitudinal*8.0)+tire_right*total_force.y,arm)
+				wheel_angles[i] -= omega[i]*delta
 		compression[i] = ride-travel
 		wheel_pivots[i].position = local-Vector3.UP*travel
 		wheel_pivots[i].rotation.y = steer*max_steer if i<2 else 0.0

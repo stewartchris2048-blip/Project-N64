@@ -1,4 +1,4 @@
-name: Project N64 v0.10.1 - Build and Deploy
+name: Project N64 v0.11.0 - Build and Deploy
 
 on:
   push:

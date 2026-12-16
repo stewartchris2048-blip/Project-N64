@@ -250,7 +250,7 @@ func build_cameras() -> void:
 	var trim := material(Color("#40434a"))
 	var rim := material(Color("#151719"))
 	var instrument := material(Color("#dedbd0"),true)
-	box(interior,Vector3(0,0.26,-1.65),Vector3(1.48,0.055,1.18),material(Color("#245bb4")))
+	box(interior,Vector3(0,0.26,-1.65),Vector3(1.48,0.055,1.18),material(Color("#eee9dd") if car.get("drift_mode") else Color("#245bb4")))
 	box(interior,Vector3(0,0.31,-0.90),Vector3(1.49,0.19,0.60),dash)
 	box(interior,Vector3(0.34,0.44,-0.77),Vector3(0.57,0.19,0.21),rim)
 	box(interior,Vector3(0.34,0.44,-0.64),Vector3(0.48,0.135,0.025),trim)
@@ -329,7 +329,7 @@ func label(parent: Node, pos: Vector2, text_value: String, font: int) -> Label:
 func build_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
-	label(layer,Vector2(7,4),"RWD DRIFT / V0.10.1" if car.get("drift_mode") else "COASTAL CIRCUIT / V0.10.1",10)
+	label(layer,Vector2(7,4),"RWD DRIFT / V0.11.0" if car.get("drift_mode") else "COASTAL CIRCUIT / V0.11.0",10)
 	lap_label = label(layer,Vector2(7,17),"LAP 1",11)
 	mode_label = label(layer,Vector2(242,4),"CHASE",10)
 	speed_label = label(layer,Vector2(224,197),"000 MPH",20)
