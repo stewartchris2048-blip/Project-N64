@@ -2,13 +2,13 @@ config_version=5
 
 [application]
 config/name="Project N64: Flight Simulator"
-config/version="0.7.0"
+config/version="0.8.0"
 run/main_scene="res://flight.tscn"
 config/features=PackedStringArray("4.5", "GL Compatibility")
 
 [display]
-window/size/viewport_width=640
-window/size/viewport_height=360
+window/size/viewport_width=1280
+window/size/viewport_height=720
 window/size/window_width_override=960
 window/size/window_height_override=540
 window/stretch/mode="viewport"

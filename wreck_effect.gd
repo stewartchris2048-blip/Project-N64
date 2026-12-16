@@ -30,13 +30,13 @@ func group_for(point: Vector3, span: float) -> int:
 		return 1 if point.x<0.0 else 2
 	return 0
 
-func begin(aircraft: Node3D, sources: Array[MeshInstance3D], span: float, length: float, motion: Vector3, variant: int) -> void:
+func begin(aircraft: Node3D, sources: Array[MeshInstance3D], _span: float, length: float, motion: Vector3, variant: int) -> void:
 	rng.seed = variant
 	focus = aircraft.global_position
 	effect_size = clampf(length*0.13,0.7,4.0)
-	var group_count: int = 3
+	var group_count: int = 1
 	# Bounded presentation velocity: generic arcade debris, not an impact model.
-	var visual_drift: Vector3 = Vector3(motion.x,0.0,motion.z).limit_length(24.0)
+	var visual_drift: Vector3 = Vector3(motion.x,0.0,motion.z)
 	var groups: Array[Node3D] = []
 	var source_transforms: Array[Transform3D] = []
 	for i in range(group_count):
@@ -49,9 +49,7 @@ func begin(aircraft: Node3D, sources: Array[MeshInstance3D], span: float, length
 	for i in range(sources.size()):
 		var source: MeshInstance3D = sources[i]
 		var relative: Transform3D = source_transforms[i]
-		var bounds: AABB = source.mesh.get_aabb()
-		var center: Vector3 = relative*bounds.get_center()
-		var group: Node3D = groups[0 if i==0 else group_for(center,span)]
+		var group: Node3D = groups[0]
 		var copy := MeshInstance3D.new()
 		copy.mesh = source.mesh
 		copy.material_override = source.material_override
@@ -145,7 +143,7 @@ func step(delta: float) -> void:
 				support_piece(node,bounds)
 				v.y = 0.0 if absf(v.y)<0.8 else maxf(0.0,-v.y*0.20)
 				var planar := Vector3(v.x,0.0,v.z)
-				planar = planar.move_toward(Vector3.ZERO,3.0*delta)
+				planar = (planar*exp(-delta*0.22)).move_toward(Vector3.ZERO,2.5*delta)
 				v.x = planar.x
 				v.z = planar.z
 				spin *= exp(-delta*2.0)

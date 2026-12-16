@@ -31,6 +31,8 @@ var orbit_elevation: float = 0.25
 var orbit_drag: bool = false
 var camera_label: Label
 var damage_label: Label
+var graphics_high: bool = true
+var sun_light: DirectionalLight3D
 
 func mat(c: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -44,8 +46,8 @@ func textured(c: Color, scale_value: float, amount: float) -> StandardMaterial3D
 	noise.seed = 64
 	noise.frequency = 0.16
 	var tex := NoiseTexture2D.new()
-	tex.width = 128
-	tex.height = 128
+	tex.width = 256
+	tex.height = 256
 	tex.seamless = true
 	tex.noise = noise
 	var ramp := Gradient.new()
@@ -151,6 +153,7 @@ func update_menu() -> void:
 func build_selector() -> void:
 	menu_layer = CanvasLayer.new()
 	menu_layer.layer = 5
+	menu_layer.scale = Vector2(2,2)
 	add_child(menu_layer)
 	panel(menu_layer,Vector2(12,12),Vector2(300,55))
 	label(menu_layer,Vector2(20,16),"AIRCRAFT SELECTION",12)
@@ -165,6 +168,7 @@ func build_selector() -> void:
 		choice.pressed.connect(choose_aircraft.bind(i))
 		menu_layer.add_child(choice)
 	label(menu_layer,Vector2(497,275),"1-8 / D-pad",10)
+	label(menu_layer,Vector2(497,288),"F2: graphics",10)
 	var launch := Button.new()
 	launch.text = "FLY"
 	launch.position = Vector2(497,308)
@@ -222,11 +226,20 @@ func pavement(rects: Array[Rect2], mats: Array[Material]) -> void:
 func build_world() -> void:
 	var world := WorldEnvironment.new()
 	var e := Environment.new()
-	e.background_mode = Environment.BG_COLOR
-	e.background_color = Color("#92b7d4")
+	e.background_mode = Environment.BG_SKY
+	var sky := Sky.new()
+	var sky_material := ProceduralSkyMaterial.new()
+	sky_material.sky_top_color = Color("#386da3")
+	sky_material.sky_horizon_color = Color("#b4cbd9")
+	sky_material.ground_bottom_color = Color("#777d85")
+	sky_material.ground_horizon_color = Color("#b4cbd9")
+	sky_material.sky_curve = 0.23
+	sky.sky_material = sky_material
+	e.sky = sky
+	e.background_color = Color("#b4cbd9")
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color("#e2e8f2")
-	e.ambient_light_energy = 0.72
+	e.ambient_light_color = Color("#c8ddf0")
+	e.ambient_light_energy = 0.58
 	e.fog_enabled = true
 	e.fog_light_color = Color("#92b7d4")
 	e.fog_density = 0.00012
@@ -234,8 +247,10 @@ func build_world() -> void:
 	add_child(world)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-52,-35,0)
-	sun.light_energy = 1.15
-	sun.shadow_enabled = false
+	sun.light_energy = 1.25
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 180.0
+	sun_light = sun
 	add_child(sun)
 	var water := mat(Color("#4f8ea6"))
 	var grass := textured(Color("#81935e"),0.055,0.32)
@@ -458,9 +473,10 @@ func panel(parent: Node, pos: Vector2, size: Vector2) -> ColorRect:
 
 func build_hud() -> void:
 	hud_layer = CanvasLayer.new()
+	hud_layer.scale = Vector2(2,2)
 	add_child(hud_layer)
 	panel(hud_layer,Vector2(8,8),Vector2(156,86))
-	label(hud_layer,Vector2(14,10),"PROJECT N64  /  V0.7.0",10)
+	label(hud_layer,Vector2(14,10),"PROJECT N64  /  V0.8.0",10)
 	hud = label(hud_layer,Vector2(14,24),"",12)
 	hud.add_theme_constant_override("line_spacing",0)
 	panel(hud_layer,Vector2(491,8),Vector2(141,73))
@@ -469,8 +485,17 @@ func build_hud() -> void:
 	camera_label = label(hud_layer,Vector2(497,43),"CHASE",10)
 	damage_label = label(hud_layer,Vector2(497,58),"",10)
 	panel(hud_layer,Vector2(8,321),Vector2(624,31))
-	controls_label = label(hud_layer,Vector2(14,322),"W/S pitch  A/D roll  Q/E yaw  Shift/Ctrl power  Drag/arrows: orbit",10)
+	controls_label = label(hud_layer,Vector2(14,322),"W/S pitch  A/D roll  Q/E yaw  Shift/Ctrl power  Drag/arrows: orbit  F2 graphics",10)
 	label(hud_layer,Vector2(14,335),"Space brake  F flaps  G gear  B spoilers  C view  V orbit  +/- zoom  M aircraft",10)
+
+func toggle_graphics() -> void:
+	graphics_high = not graphics_high
+	get_tree().root.content_scale_size = Vector2i(1280,720) if graphics_high else Vector2i(640,360)
+	var ui_scale: float = 2.0 if graphics_high else 1.0
+	hud_layer.scale = Vector2.ONE*ui_scale
+	menu_layer.scale = Vector2.ONE*ui_scale
+	if is_instance_valid(sun_light):
+		sun_light.shadow_enabled = graphics_high
 
 func adjust_zoom(amount: float) -> void:
 	zoom = clampf(zoom+amount,0.55,1.8)
@@ -529,6 +554,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.pressed and event.button_index==MOUSE_BUTTON_WHEEL_DOWN:
 			adjust_zoom(0.12)
 	if event is InputEventKey and event.pressed and not event.echo:
+		if event.physical_keycode==KEY_F2:
+			toggle_graphics()
+			return
 		if selecting:
 			match event.physical_keycode:
 				KEY_1: choose_aircraft(0)

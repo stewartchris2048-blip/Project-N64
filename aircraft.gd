@@ -176,9 +176,7 @@ func solve_ground(was_grounded: bool, delta: float) -> void:
 				last_clearance = clearance()
 				return
 			velocity.y = incoming*lerpf(0.08,0.24,clampf(severity,0.0,1.0))
-			var skid: float = lerpf(0.10,0.70,maxf(awkward,gear_penalty))
-			velocity.x *= 1.0-skid*0.20
-			velocity.z *= 1.0-skid*0.20
+			# Preserve horizontal game motion at transition. Ground drag acts over time.
 		else:
 			velocity.y = maxf(velocity.y,0.0)
 		on_ground = velocity.y<0.65
@@ -244,7 +242,8 @@ func create_engine_audio() -> void:
 func material(c: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = c
-	m.roughness = 0.48
+	m.roughness = 0.36
+	m.metallic_specular = 0.45
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	return m
 
@@ -262,10 +261,22 @@ func shape(parent: Node3D, points: PackedVector3Array, faces: Array, m: Material
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_material(m)
+	var center := Vector3.ZERO
+	for v in points:
+		center += v
+	center /= float(points.size())
 	for face in faces:
 		for i in range(1,face.size()-1):
-			for index in [face[0],face[i],face[i+1]]:
-				st.add_vertex(points[index])
+			var a: Vector3 = points[face[0]]
+			var b: Vector3 = points[face[i]]
+			var c: Vector3 = points[face[i+1]]
+			st.add_vertex(a)
+			if (b-a).cross(c-a).dot((a+b+c)/3.0-center)>0.0:
+				st.add_vertex(c)
+				st.add_vertex(b)
+			else:
+				st.add_vertex(b)
+				st.add_vertex(c)
 	st.generate_normals()
 	var n := MeshInstance3D.new()
 	n.mesh = st.commit()
@@ -274,7 +285,7 @@ func shape(parent: Node3D, points: PackedVector3Array, faces: Array, m: Material
 func loft(parent: Node3D, sections: Array, m: Material) -> void:
 	var points := PackedVector3Array()
 	var faces: Array = []
-	const SIDES: int = 20
+	const SIDES: int = 40
 	for section in sections:
 		for i in range(SIDES):
 			var a: float = TAU*float(i)/float(SIDES)

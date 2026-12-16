@@ -32,7 +32,7 @@ func run() -> void:
 		plane.position.y -= 8.0
 		plane.call("solve_ground",false,1.0/60.0)
 		check(float(plane.call("clearance"))>=-0.001,"Cross-frame ground projection")
-		plane.set("velocity",Vector3(0,0,-20.0))
+		plane.set("velocity",Vector3(0,0,-40.0))
 		plane.call("register_contact",1.0)
 		check(bool(plane.get("disabled")),"Game damage state")
 		var effect: Node3D = plane.get("wreck")
@@ -46,12 +46,16 @@ func run() -> void:
 			if child is MeshInstance3D and child.mesh==original_mesh:
 				found_shell = true
 		check(found_shell,"Original full shell mesh retained")
-		check((effect.get("visual_velocity") as Vector3).length()>0.0,"Visual motion continues on transition")
+		check(is_equal_approx((effect.get("visual_velocity") as Vector3).length(),40.0),"Visual transition preserves planar motion")
 		check(not plane.get("exterior").visible,"Intact mesh hidden")
 		var initial_focus: Vector3 = effect.get("focus")
+		var previous_speed: float = (effect.get("visual_velocity") as Vector3).length()
 		for i in range(240):
 			plane.call("damaged_motion",1.0/60.0)
 			check(float(plane.call("clearance"))>=-0.001,"Damaged object clearance")
+			var next_speed: float = (effect.get("visual_velocity") as Vector3).length()
+			check(next_speed<=previous_speed+0.5 and next_speed>=previous_speed-0.5,"Continuous visual deceleration")
+			previous_speed = next_speed
 		var final_focus: Vector3 = effect.get("focus")
 		check(final_focus.z<initial_focus.z-5.0,"Arcade debris continues moving")
 		plane.call("reset",false)
