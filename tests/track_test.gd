@@ -14,8 +14,8 @@ func run() -> void:
 		var points: Array = course.get("path_points")
 		var width: float = course.get("road_half")
 		var length: float = course.get("track_length")
-		var expected: float = 6.0 if track_id==0 else 6.5
-		var valid: bool = points.size()>80 and is_equal_approx(width,expected) and length>300.0 and length<1000.0
+		var expected: float = 2.7 if track_id==0 else 1.9
+		var valid: bool = points.size()>80 and is_equal_approx(width,expected) and length>200.0 and length<500.0
 		print("Track ",track_id,": points=",points.size()," width=",width*2.0," length=",length)
 		if not valid:
 			push_error("Track dimensions invalid")

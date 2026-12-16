@@ -1,6 +1,6 @@
 extends Node3D
 const DRIVER = preload("res://driver.gd")
-var road_half: float = 6.0
+var road_half: float = 2.7
 var drift_track: bool = false
 var drift_label: Label
 var path_points: Array[Vector3] = []
@@ -61,7 +61,7 @@ func _ready() -> void:
 	if not pads.is_empty():
 		garage_last = Input.is_joy_button_pressed(pads[0],JOY_BUTTON_START)
 	drift_track = int(get_tree().get_meta("track_id",0))==1
-	road_half = 6.5 if drift_track else 6.0
+	road_half = 1.9 if drift_track else 2.7
 	build_environment()
 	build_track()
 	car = DRIVER.new()
@@ -119,7 +119,7 @@ func sample_track() -> void:
 		for j in range(steps):
 			var t: float = float(j)/float(steps)
 			var p: Vector3 = 0.5*((2.0*b)+(-a+c)*t+(2.0*a-5.0*b+4.0*c-d)*t*t+(-a+3.0*b-3.0*c+d)*t*t*t)
-			path_points.append(p*(1.0 if drift_track else 0.70))
+			path_points.append(p*(0.55 if drift_track else 0.42))
 	if drift_track:
 		# Smooth curvature at spline knots to keep the wide inside edge usable.
 		for pass_index in range(5):
@@ -176,13 +176,13 @@ func build_track() -> void:
 		var j: int = (i+1)%path_points.size()
 		track_length += path_points[i].distance_to(path_points[j])
 		strip(road,i,-road_half,road_half,0.0)
-		strip(shoulders,i,-road_half-0.9,-road_half,-0.012)
-		strip(shoulders,i,road_half,road_half+0.9,-0.012)
-		strip(lines,i,-road_half+0.38,-road_half+0.53,0.012)
-		strip(lines,i,road_half-0.53,road_half-0.38,0.012)
+		strip(shoulders,i,-road_half-0.35,-road_half,-0.012)
+		strip(shoulders,i,road_half,road_half+0.35,-0.012)
+		strip(lines,i,-road_half+0.09,-road_half+0.17,0.012)
+		strip(lines,i,road_half-0.17,road_half-0.09,0.012)
 		var curb: SurfaceTool = red_curbs if i%2==0 else white_curbs
-		strip(curb,i,-road_half-0.55,-road_half,0.025)
-		strip(curb,i,road_half,road_half+0.55,0.025)
+		strip(curb,i,-road_half-0.24,-road_half,0.025)
+		strip(curb,i,road_half,road_half+0.24,0.025)
 	finish(road)
 	finish(shoulders)
 	finish(lines)
@@ -231,7 +231,7 @@ func build_drift_scenery() -> void:
 			add_child(cone)
 		# Outer visual tire stacks, leaving generous unobstructed run-off.
 		if i%12==0:
-			var p_outer: Vector3 = p+side*(road_half+6.0)
+			var p_outer: Vector3 = p+side*(road_half+3.0)
 			if not on_asphalt(p_outer):
 				for layer in range(2):
 					var tire := MeshInstance3D.new()
@@ -240,8 +240,8 @@ func build_drift_scenery() -> void:
 					tire.position = p_outer+Vector3.UP*(0.115+0.23*layer)
 					add_child(tire)
 	# Paddock and timing tower outside the driving surface.
-	for i in range(4):
-		var p := Vector3(-100,0,20.0+float(i)*10.0)
+	for i in range(3):
+		var p: Vector3 = path_points[0]+(path_points[1]-path_points[0]).normalized()*(7.0+float(i)*9.0)-side_at(0)*(road_half+8.0)
 		box(self,p+Vector3.UP*1.65,Vector3(7,3.3,8),concrete)
 		box(self,p+Vector3.UP*3.4,Vector3(7.6,0.2,8.6),rubber)
 	var start: Vector3 = path_points[0]
@@ -267,18 +267,18 @@ func build_scenery() -> void:
 		var dir: Vector3 = (next-p).normalized()
 		var yaw: float = atan2(-dir.x,-dir.z)
 		for sign_side in [-1.0,1.0]:
-			var marker: Vector3 = p+side*sign_side*(road_half+1.7)
+			var marker: Vector3 = p+side*sign_side*(road_half+0.9)
 			box(self,marker+Vector3.UP*0.44,Vector3(0.17,0.88,0.17),post)
 			box(self,marker+Vector3.UP*0.79,Vector3(0.22,0.17,0.22),rail)
 		if i>35 and i<90:
-			var n := box(self,p+side*(road_half+1.9)+Vector3.UP*0.53,Vector3(0.18,0.52,3.0),rail)
+			var n := box(self,p+side*(road_half+1.1)+Vector3.UP*0.53,Vector3(0.18,0.52,3.0),rail)
 			n.rotation.y = yaw
 	for i in range(95):
 		var index: int = rng.randi_range(0,path_points.size()-1)
-		var p: Vector3 = path_points[index]+side_at(index)*rng.randf_range(13.0,30.0)*(1.0 if i%2==0 else -1.0)
+		var p: Vector3 = path_points[index]+side_at(index)*rng.randf_range(road_half+4.0,road_half+14.0)*(1.0 if i%2==0 else -1.0)
 		var near_road: bool = false
 		for q in path_points:
-			if q.distance_to(p)<10.0:
+			if q.distance_to(p)<road_half+3.0:
 				near_road = true
 				break
 		if near_road:
@@ -296,8 +296,8 @@ func build_scenery() -> void:
 		leaf.material_override = green
 		leaf.position = p+Vector3.UP*height*0.65
 		add_child(leaf)
-	for i in range(8):
-		var p := Vector3(-49,0,73.5-float(i)*9.8)
+	for i in range(4):
+		var p: Vector3 = path_points[0]+(path_points[1]-path_points[0]).normalized()*(6.0+float(i)*9.0)-side_at(0)*(road_half+7.0)
 		box(self,p+Vector3.UP*1.8,Vector3(6,3.6,8),building)
 		box(self,p+Vector3.UP*3.7,Vector3(6.6,0.25,8.6),roof)
 		for j in range(3):
@@ -404,7 +404,7 @@ func label(parent: Node, pos: Vector2, text_value: String, font: int) -> Label:
 func build_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
-	label(layer,Vector2(7,4),"SWITCHBACK PARK / V0.14.2" if drift_track else "COASTAL CIRCUIT / V0.14.2",10)
+	label(layer,Vector2(7,4),"SWITCHBACK PARK / V0.14.3" if drift_track else "COASTAL CIRCUIT / V0.14.3",10)
 	if car.get("drift_mode"):
 		drift_label = label(layer,Vector2(7,30),"ANGLE 00",10)
 	lap_label = label(layer,Vector2(7,17),"LAP 1",11)
@@ -462,9 +462,9 @@ func _process(delta: float) -> void:
 		if d<best:
 			best = d
 			nearest = i
-	if nearest>path_points.size()/2 and nearest<path_points.size()*0.8 and best<144.0:
+	if nearest>path_points.size()/2 and nearest<path_points.size()*0.8 and best<pow(road_half+1.0,2.0):
 		checkpoint = true
-	if checkpoint and last_segment>path_points.size()*0.85 and nearest<path_points.size()*0.10 and best<144.0:
+	if checkpoint and last_segment>path_points.size()*0.85 and nearest<path_points.size()*0.10 and best<pow(road_half+1.0,2.0):
 		lap_count += 1
 		checkpoint = false
 		lap_start = time_elapsed
@@ -492,6 +492,6 @@ func on_asphalt(point: Vector3) -> bool:
 		var a: Vector3 = path_points[i]
 		var b: Vector3 = path_points[(i+1)%path_points.size()]
 		var closest: Vector3 = Geometry3D.get_closest_point_to_segment(point,a,b)
-		if closest.distance_squared_to(point)<pow(road_half+0.55,2.0):
+		if closest.distance_squared_to(point)<pow(road_half+0.24,2.0):
 			return true
 	return false
