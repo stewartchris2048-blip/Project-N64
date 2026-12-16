@@ -33,7 +33,7 @@ func _ready() -> void:
 	build_cabin()
 	build_details()
 	for side in [-1.0, 1.0]:
-		for z in [-1.39, 1.275]:
+		for z in [-1.49, 1.175]:
 			build_wheel(side, z)
 	flush_panels()
 
@@ -91,31 +91,33 @@ func box_at(pos: Vector3, size: Vector3, material: Material, yaw: float = 0.0) -
 	return mi
 
 func ring(z: float, w: float, top: float, bottom: float) -> Array:
+	var shoulder: float = maxf(bottom+0.035,top-0.18)
 	return [
-		Vector3(-w*0.89,bottom,z),Vector3(-w*0.96,bottom+0.045,z),
-		Vector3(-w,maxf(bottom+0.06,0.55),z),Vector3(-w*0.99,top-0.115,z),
-		Vector3(-w*0.87,top-0.027,z),Vector3(-w*0.64,top,z),
-		Vector3(w*0.64,top,z),Vector3(w*0.87,top-0.027,z),
-		Vector3(w*0.99,top-0.115,z),Vector3(w,maxf(bottom+0.06,0.55),z),
-		Vector3(w*0.96,bottom+0.045,z),Vector3(w*0.89,bottom,z)
+		Vector3(-w*0.88,bottom,z),Vector3(-w*0.96,bottom+0.025,z),
+		Vector3(-w,shoulder,z),Vector3(-w*0.98,top-0.10,z),
+		Vector3(-w*0.88,top-0.025,z),Vector3(-w*0.64,top,z),
+		Vector3(w*0.64,top,z),Vector3(w*0.88,top-0.025,z),
+		Vector3(w*0.98,top-0.10,z),Vector3(w,shoulder,z),
+		Vector3(w*0.96,bottom+0.025,z),Vector3(w*0.88,bottom,z)
 	]
 
 func build_body() -> void:
-	# 4.60 m overall body, 1.785 m nominal fender width, 2.665 m wheelbase.
-	# A low nose, subtly rising hood, separate rounded shoulders and short trunk.
+	# Reference-derived station loft: short blunt nose, broad front fenders,
+	# taper at the doors, rear haunches, rounded bumper corners.
 	var specs: Array = [
-		[-2.30,0.775,0.76,0.22],[-2.23,0.845,0.79,0.19],
-		[-1.89,0.855,0.80,0.20],[-1.77,0.875,0.81,0.26],
-		[-1.69,0.8925,0.82,0.49],[-1.59,0.8925,0.83,0.60],
-		[-1.39,0.8925,0.84,0.69],[-1.19,0.8925,0.85,0.60],
-		[-1.09,0.88,0.86,0.49],[-1.01,0.85,0.87,0.26],
-		[-0.75,0.83,0.88,0.23],[0.25,0.83,0.89,0.23],
-		[0.80,0.86,0.91,0.24],[0.895,0.88,0.92,0.26],
-		[0.975,0.8925,0.93,0.49],[1.075,0.8925,0.94,0.60],
-		[1.275,0.8925,0.94,0.69],[1.475,0.8925,0.94,0.60],
-		[1.575,0.89,0.94,0.49],[1.655,0.875,0.94,0.26],
-		[2.08,0.855,0.93,0.22],[2.24,0.83,0.91,0.22],
-		[2.30,0.79,0.84,0.26]]
+		[-2.30,0.72,0.755,0.18],[-2.26,0.80,0.78,0.16],
+		[-2.17,0.855,0.81,0.16],[-1.99,0.87,0.825,0.18],
+		[-1.87,0.88,0.84,0.22],[-1.79,0.89,0.845,0.48],
+		[-1.69,0.8925,0.85,0.60],[-1.49,0.8925,0.86,0.685],
+		[-1.29,0.8925,0.865,0.60],[-1.19,0.88,0.87,0.48],
+		[-1.11,0.86,0.875,0.22],[-0.97,0.835,0.88,0.20],
+		[-0.55,0.823,0.885,0.20],[0.25,0.825,0.90,0.20],
+		[0.70,0.86,0.92,0.21],[0.795,0.88,0.925,0.22],
+		[0.875,0.8925,0.93,0.48],[0.975,0.8925,0.935,0.60],
+		[1.175,0.8925,0.94,0.685],[1.375,0.8925,0.94,0.60],
+		[1.475,0.89,0.94,0.48],[1.555,0.88,0.94,0.22],
+		[1.95,0.86,0.93,0.20],[2.19,0.84,0.91,0.21],
+		[2.26,0.80,0.88,0.22],[2.30,0.75,0.84,0.25]]
 	var rings: Array = []
 	for spec in specs:
 		rings.append(ring(spec[0],spec[1],spec[2],spec[3]))
@@ -124,16 +126,40 @@ func build_body() -> void:
 		var t: Array = rings[i+1]
 		for j in range(12):
 			var k: int = (j+1)%12
-			var mid: Vector3 = (r[j]+r[k]+t[j]+t[k])*0.25
+			var mid: Vector3 = (r[j]+r[k]+t[k]+t[j])*0.25
 			var direction := Vector3(mid.x,mid.y-0.55,0)
 			if j >= 4 and j <= 6:
 				direction = Vector3.UP
 			if j == 11:
 				direction = Vector3.DOWN
 			panel([r[j],r[k],t[k],t[j]],dark if j == 11 else paint,direction)
-	panel(rings[0],paint,Vector3.FORWARD)
+	# Front is built as individual bumper fascia pieces instead of a solid cap.
 	panel(rings[-1],paint,Vector3.BACK)
-	box_at(Vector3(0,0.28,0),Vector3(1.26,0.13,3.70),dark)
+	box_at(Vector3(0,0.24,0),Vector3(1.25,0.10,3.76),dark)
+	build_fascia()
+
+func front_quad(x1: float, x2: float, y1: float, y2: float, z: float, material: Material) -> void:
+	panel([Vector3(x1,y1,z),Vector3(x2,y1,z),Vector3(x2,y2,z),Vector3(x1,y2,z)],material,Vector3.FORWARD)
+
+func build_fascia() -> void:
+	# Dark backing recessed behind the front painted bumper pieces.
+	front_quad(-0.73,0.73,0.18,0.75,-2.255,dark)
+	front_quad(-0.74,0.74,0.745,0.765,-2.30,paint)
+	front_quad(-0.75,0.75,0.18,0.26,-2.31,paint)
+	front_quad(-0.75,0.75,0.51,0.565,-2.31,paint)
+	front_quad(-0.75,0.75,0.565,0.595,-2.30,paint)
+	for side in [-1.0,1.0]:
+		var sign_x: float = side
+		front_quad(sign_x*0.40,sign_x*0.50,0.26,0.51,-2.31,paint)
+		front_quad(sign_x*0.69,sign_x*0.75,0.26,0.51,-2.29,paint)
+		front_quad(sign_x*0.27,sign_x*0.31,0.595,0.745,-2.30,paint)
+		front_quad(sign_x*0.50,sign_x*0.70,0.43,0.51,-2.30,paint)
+		panel([Vector3(sign_x*0.75,0.18,-2.30),Vector3(sign_x*0.80,0.16,-2.26),Vector3(sign_x*0.80,0.78,-2.26),Vector3(sign_x*0.75,0.755,-2.30)],paint,Vector3(sign_x,0,-1))
+	# Thin lower lip and recessed intercooler fins.
+	box_at(Vector3(0,0.155,-2.255),Vector3(1.59,0.035,0.13),dark)
+	for i in range(7):
+		front_quad(-0.38,0.38,0.275+float(i)*0.03,0.282+float(i)*0.03,-2.272,alloy)
+	front_quad(-0.255,0.255,0.606,0.732,-2.265,dark)
 
 func window_panel(p: Array, outward: Vector3, inset: float = 0.075) -> void:
 	panel(p, paint, outward)
@@ -150,21 +176,21 @@ func window_panel(p: Array, outward: Vector3, inset: float = 0.075) -> void:
 	panel(inner,glass,outward)
 
 func build_cabin() -> void:
-	# Longer windshield rake, curved roof shoulders and flowing C-pillar.
-	var fl := Vector3(-0.738,0.865,-0.93)
-	var fr := Vector3(0.738,0.865,-0.93)
-	var rl := Vector3(-0.738,0.925,1.48)
-	var rr := Vector3(0.738,0.925,1.48)
-	var tl := Vector3(-0.57,1.30,-0.22)
-	var tr := Vector3(0.57,1.30,-0.22)
-	var bl := Vector3(-0.56,1.29,0.72)
-	var br := Vector3(0.56,1.29,0.72)
-	window_panel([fl,fr,tr,tl],Vector3(0,1,-1),0.045)
+	# More forward windscreen base, stock two-door side-glass silhouette.
+	var fl := Vector3(-0.735,0.875,-1.11)
+	var fr := Vector3(0.735,0.875,-1.11)
+	var rl := Vector3(-0.735,0.935,1.40)
+	var rr := Vector3(0.735,0.935,1.40)
+	var tl := Vector3(-0.59,1.30,-0.37)
+	var tr := Vector3(0.59,1.30,-0.37)
+	var bl := Vector3(-0.58,1.29,0.63)
+	var br := Vector3(0.58,1.29,0.63)
+	window_panel([fl,fr,tr,tl],Vector3(0,1,-1),0.04)
 	window_panel([rl,bl,br,rr],Vector3(0,1,1),0.10)
-	var roof_fl := Vector3(-0.43,1.36,-0.14)
-	var roof_fr := Vector3(0.43,1.36,-0.14)
-	var roof_bl := Vector3(-0.43,1.35,0.63)
-	var roof_br := Vector3(0.43,1.35,0.63)
+	var roof_fl := Vector3(-0.48,1.35,-0.28)
+	var roof_fr := Vector3(0.48,1.35,-0.28)
+	var roof_bl := Vector3(-0.48,1.35,0.51)
+	var roof_br := Vector3(0.48,1.35,0.51)
 	panel([roof_fl,roof_fr,roof_br,roof_bl],paint,Vector3.UP)
 	panel([tl,tr,roof_fr,roof_fl],paint,Vector3.UP)
 	panel([bl,roof_bl,roof_br,br],paint,Vector3.UP)
@@ -175,10 +201,10 @@ func build_cabin() -> void:
 		var r: Vector3 = rl if side < 0 else rr
 		var t: Vector3 = tl if side < 0 else tr
 		var b: Vector3 = bl if side < 0 else br
-		var lower_mid: Vector3 = f.lerp(r,0.54)
-		var upper_mid: Vector3 = t.lerp(b,0.62)
-		window_panel([f,lower_mid,upper_mid,t],Vector3(side,0,0),0.055)
-		window_panel([lower_mid,r,b,upper_mid],Vector3(side,0,0),0.15)
+		var lower_mid: Vector3 = f.lerp(r,0.60)
+		var upper_mid: Vector3 = t.lerp(b,0.67)
+		window_panel([f,lower_mid,upper_mid,t],Vector3(side,0,0),0.045)
+		window_panel([lower_mid,r,b,upper_mid],Vector3(side,0,0),0.17)
 
 # Flat low-poly round rear lamps, with two different diameters per side.
 func rear_disc(x: float, y: float, z: float, radius: float, thickness: float, material: Material) -> void:
@@ -196,28 +222,28 @@ func rear_disc(x: float, y: float, z: float, radius: float, thickness: float, ma
 	add_child(mi)
 
 func build_details() -> void:
-	# Rectangular grille and deep three-part bumper intakes.
-	box_at(Vector3(0,0.685,-2.309),Vector3(0.51,0.12,0.035),dark)
-	box_at(Vector3(0,0.395,-2.309),Vector3(0.83,0.25,0.035),dark)
-	for i in range(5):
-		box_at(Vector3(0,0.315+float(i)*0.042,-2.331),Vector3(0.79,0.009,0.009),alloy)
-	box_at(Vector3(0,0.185,-2.27),Vector3(1.60,0.055,0.14),dark)
-	box_at(Vector3(0.12,0.69,-2.335),Vector3(0.068,0.055,0.008),alloy)
-	box_at(Vector3(0.15,0.677,-2.342),Vector3(0.032,0.027,0.006),tail)
+	# Distinct rounded rectangular stock headlamps with individual reflector patches.
+	var lens := mat(Color("#b7c4ce"),0.28,0.1)
+	var reflector := mat(Color("#f1f0df"),0.32,0.12)
+	front_quad(-0.036,0.036,0.653,0.708,-2.28,alloy)
+	front_quad(0.012,0.046,0.647,0.675,-2.284,tail)
 	for s in [-1.0,1.0]:
-		# Angular R34 headlamp housing; two brighter projector regions.
-		panel([Vector3(s*0.29,0.62,-2.313),Vector3(s*0.77,0.65,-2.313),Vector3(s*0.78,0.755,-2.313),Vector3(s*0.32,0.752,-2.313)],dark,Vector3.FORWARD)
-		panel([Vector3(s*0.33,0.638,-2.321),Vector3(s*0.73,0.665,-2.321),Vector3(s*0.735,0.739,-2.321),Vector3(s*0.35,0.737,-2.321)],lamp,Vector3.FORWARD)
-		box_at(Vector3(s*0.51,0.69,-2.33),Vector3(0.026,0.088,0.009),alloy)
-		box_at(Vector3(s*0.67,0.37,-2.313),Vector3(0.21,0.16,0.033),dark)
-		box_at(Vector3(s*0.70,0.50,-2.315),Vector3(0.12,0.036,0.035),amber)
-		# Fender marker, door sill, mirror and handle.
-		box_at(Vector3(s*0.849,0.70,-0.96),Vector3(0.017,0.047,0.10),amber)
-		box_at(Vector3(s*0.84,0.24,-0.08),Vector3(0.083,0.12,1.70),paint)
-		box_at(Vector3(s*0.84,0.18,-0.08),Vector3(0.085,0.035,1.74),dark)
-		box_at(Vector3(s*0.80,0.955,-0.66),Vector3(0.25,0.11,0.18),paint)
-		box_at(Vector3(s*0.84,0.955,-0.558),Vector3(0.15,0.07,0.012),glass)
-		box_at(Vector3(s*0.837,0.77,0.34),Vector3(0.02,0.032,0.17),dark)
+		panel([Vector3(s*0.30,0.602,-2.306),Vector3(s*0.69,0.602,-2.306),Vector3(s*0.75,0.62,-2.29),Vector3(s*0.765,0.71,-2.285),Vector3(s*0.73,0.751,-2.30),Vector3(s*0.30,0.745,-2.306)],dark,Vector3.FORWARD)
+		panel([Vector3(s*0.316,0.615,-2.312),Vector3(s*0.68,0.615,-2.312),Vector3(s*0.735,0.635,-2.303),Vector3(s*0.748,0.70,-2.298),Vector3(s*0.72,0.735,-2.308),Vector3(s*0.318,0.732,-2.312)],lens,Vector3.FORWARD)
+		for j in range(2):
+			var cx: float = s*(0.40+float(j)*0.17)
+			front_quad(cx-0.052,cx+0.052,0.638,0.71,-2.319,reflector)
+		front_quad(s*0.59,s*0.675,0.465,0.50,-2.31,amber)
+		# Fender marker, sculpted skirt, mirror and handle.
+		box_at(Vector3(s*0.861,0.71,-1.03),Vector3(0.015,0.04,0.075),amber)
+		box_at(Vector3(s*0.817,0.235,-0.15),Vector3(0.075,0.08,1.80),paint)
+		box_at(Vector3(s*0.817,0.197,-0.15),Vector3(0.065,0.022,1.80),dark)
+		box_at(Vector3(s*0.80,0.955,-0.87),Vector3(0.23,0.095,0.17),paint)
+		box_at(Vector3(s*0.84,0.955,-0.78),Vector3(0.13,0.06,0.012),glass)
+		box_at(Vector3(s*0.832,0.78,0.28),Vector3(0.016,0.033,0.16),dark)
+		# Door shut lines follow the side surface, not a floating rectangle.
+		panel([Vector3(s*0.843,0.76,-0.97),Vector3(s*0.846,0.76,-0.955),Vector3(s*0.835,0.27,-0.88),Vector3(s*0.832,0.27,-0.895)],dark,Vector3(s,0,0))
+		panel([Vector3(s*0.847,0.76,0.53),Vector3(s*0.850,0.76,0.545),Vector3(s*0.838,0.27,0.45),Vector3(s*0.835,0.27,0.435)],dark,Vector3(s,0,0))
 		# Four iconic circular tail lights, larger outer and smaller inner.
 		for outer in [true,false]:
 			var x: float = s*(0.64 if outer else 0.38)
@@ -251,11 +277,11 @@ func cylinder_at(pos: Vector3, radius: float, depth: float, material: Material, 
 
 func build_wheel(side: float, z: float) -> void:
 	var x: float = side * 0.765
-	cylinder_at(Vector3(x,0.33,z),0.329,0.248,rubber,16)
-	cylinder_at(Vector3(side*0.891,0.33,z),0.230,0.022,alloy,16)
-	cylinder_at(Vector3(side*0.905,0.33,z),0.205,0.012,dark,16)
+	cylinder_at(Vector3(x,0.33,z),0.329,0.248,rubber,20)
+	cylinder_at(Vector3(side*0.891,0.33,z),0.249,0.022,alloy,20)
+	cylinder_at(Vector3(side*0.905,0.33,z),0.224,0.012,dark,20)
 	for i in range(6):
 		var a: float = TAU*float(i)/6.0
-		var spoke := box_at(Vector3(side*0.915,0.33+cos(a)*0.123,z+sin(a)*0.123),Vector3(0.018,0.17,0.043),alloy)
+		var spoke := box_at(Vector3(side*0.915,0.33+cos(a)*0.136,z+sin(a)*0.136),Vector3(0.018,0.18,0.043),alloy)
 		spoke.rotation.x = a
 	cylinder_at(Vector3(side*0.928,0.33,z),0.067,0.021,alloy,12)
