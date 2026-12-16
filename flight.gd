@@ -27,6 +27,7 @@ var orbit_azimuth: float = 0.0
 var orbit_elevation: float = 0.25
 var orbit_drag: bool = false
 var camera_label: Label
+var damage_label: Label
 
 func mat(c: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -129,6 +130,7 @@ func update_menu() -> void:
 		audio.stop()
 	plane.position = Vector3(60,float(plane.get("ground_height")),-165)
 	plane.rotation.y = -0.55
+	plane.call("correct_ground_penetration")
 	choice_label.text = ["C172 / LIGHT PROPELLER","737-800 / TWIN JET","CITATION-STYLE / BUSINESS JET"][selected_aircraft]
 	orbit_mode = true
 	orbit_azimuth = plane.rotation.y+2.25
@@ -446,13 +448,14 @@ func build_hud() -> void:
 	hud_layer = CanvasLayer.new()
 	add_child(hud_layer)
 	panel(hud_layer,Vector2(8,8),Vector2(156,86))
-	label(hud_layer,Vector2(14,10),"PROJECT N64  /  V0.4.0",10)
+	label(hud_layer,Vector2(14,10),"PROJECT N64  /  V0.5.0",10)
 	hud = label(hud_layer,Vector2(14,24),"",12)
 	hud.add_theme_constant_override("line_spacing",0)
-	panel(hud_layer,Vector2(501,8),Vector2(131,41))
-	status = label(hud_layer,Vector2(507,10),"",12)
-	systems_label = label(hud_layer,Vector2(507,26),"",11)
-	camera_label = label(hud_layer,Vector2(507,49),"CHASE",10)
+	panel(hud_layer,Vector2(491,8),Vector2(141,73))
+	status = label(hud_layer,Vector2(497,10),"",12)
+	systems_label = label(hud_layer,Vector2(497,26),"",11)
+	camera_label = label(hud_layer,Vector2(497,43),"CHASE",10)
+	damage_label = label(hud_layer,Vector2(497,58),"",10)
 	panel(hud_layer,Vector2(8,321),Vector2(624,31))
 	controls_label = label(hud_layer,Vector2(14,322),"W/S pitch  A/D roll  Q/E yaw  Shift/Ctrl power  Drag/arrows: orbit",10)
 	label(hud_layer,Vector2(14,335),"Space brake  F flaps  G gear  B spoilers  C view  V orbit  +/- zoom  M aircraft",10)
@@ -564,8 +567,11 @@ func _process(delta: float) -> void:
 	if chase.global_position.distance_to(aim)>0.1:
 		chase.look_at(aim,Vector3.UP)
 	var climb: Vector3 = plane.get("velocity")
-	hud.text = "SPD %03d KT\nALT %05d FT\nPWR %03d%%   FLAP %d\nV/S %+05d FPM" % [roundi(speed*1.94384),roundi(maxf(0.0,plane.position.y-float(plane.get("ground_height")))*3.28084),roundi(float(plane.get("throttle"))*100.0),int(plane.get("flap_index")),roundi(climb.y*196.85)]
+	hud.text = "SPD %03d KT\nALT %05d FT\nPWR %03d%%   FLAP %d\nV/S %+05d FPM" % [roundi(speed*1.94384),roundi(maxf(0.0,float(plane.get("last_clearance")))*3.28084),roundi(float(plane.get("throttle"))*100.0),int(plane.get("flap_index")),roundi(climb.y*196.85)]
 	camera_label.text = "COCKPIT" if cockpit_mode else ("ORBIT" if orbit_mode else "CHASE")
+	var damage: float = float(plane.get("damage"))
+	damage_label.text = "RESET: R / B" if plane.get("disabled") else ("DAMAGE %02d%%" % roundi(damage*100.0) if damage>0.0 else "AIRFRAME OK")
+	damage_label.add_theme_color_override("font_color",Color("#ffba85") if damage>0.0 else Color("#b8d5cb"))
 	status.text = str(plane.get("aircraft_name"))+" / "+("STALL" if plane.get("stalled") else ("GND" if plane.get("on_ground") else "AIR"))
 	systems_label.text = ("GEAR "+("DN" if plane.get("gear_down") else "UP")+("  SPL" if plane.get("spoilers") else "")) if plane.get("is_jet") else "FIXED GEAR"
 	if jet_displays.size()==5:
@@ -574,7 +580,9 @@ func _process(delta: float) -> void:
 		jet_displays[2].text = "PWR\n%03d%%" % roundi(float(plane.get("throttle"))*100.0)
 		jet_displays[3].text = "V/S\n%+05d" % roundi(climb.y*196.85)
 		jet_displays[4].text = "FLAP %d" % int(plane.get("flap_index"))
-	status.add_theme_color_override("font_color",Color("#ffbc70") if plane.get("stalled") else Color("#d7f1e3"))
+	if plane.get("disabled"):
+		status.text = "FLIGHT ENDED"
+	status.add_theme_color_override("font_color",Color("#ffbc70") if plane.get("stalled") or plane.get("disabled") else Color("#d7f1e3"))
 	if needles.size()==5:
 		needles[0].rotation.z = 2.2-speed*0.055
 		needles[1].rotation.z = -plane.position.y*0.006

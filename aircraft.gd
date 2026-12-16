@@ -41,6 +41,178 @@ var engine_level: float = 0.0
 var engine_audio: AudioStreamPlayer
 var ground_roll: float = 105.0
 var ground_braking: float = 3500.0
+# Shared arcade contact solver; damage is a fictional gameplay state.
+const SURFACE_Y: float = 0.075
+const CONTACT_SKIN: float = 0.025
+var contact_meshes: Array[MeshInstance3D] = []
+var contact_bounds: Array[AABB] = []
+var damage: float = 0.0
+var disabled: bool = false
+var damage_spin := Vector3.ZERO
+var contact_flash: float = 0.0
+var cosmetic_debris: Array[Dictionary] = []
+var scuff_materials: Array[StandardMaterial3D] = []
+var original_colors: Array[Color] = []
+var last_clearance: float = 0.0
+
+func gather_contact_meshes(node: Node) -> void:
+	if node is MeshInstance3D:
+		var mesh_node := node as MeshInstance3D
+		if mesh_node.mesh!=null:
+			contact_meshes.append(mesh_node)
+			contact_bounds.append(mesh_node.mesh.get_aabb())
+			if mesh_node.material_override is StandardMaterial3D:
+				var m := mesh_node.material_override as StandardMaterial3D
+				if not scuff_materials.has(m):
+					scuff_materials.append(m)
+					original_colors.append(m.albedo_color)
+	for child in node.get_children():
+		gather_contact_meshes(child)
+
+func active_contact(node: Node3D) -> bool:
+	# Exterior can be hidden by the cockpit camera, but still has physical bounds.
+	var current: Node3D = node
+	while current!=null and current!=exterior:
+		if not current.visible:
+			return false
+		current = current.get_parent() as Node3D
+	return true
+
+func lowest_surface() -> float:
+	var low: float = INF
+	for i in range(contact_meshes.size()):
+		var mesh_node: MeshInstance3D = contact_meshes[i]
+		if not is_instance_valid(mesh_node) or not active_contact(mesh_node):
+			continue
+		var bounds: AABB = contact_bounds[i]
+		var transform_world: Transform3D = mesh_node.global_transform
+		var center: Vector3 = transform_world*bounds.get_center()
+		var half: Vector3 = bounds.size*0.5
+		var extent_y: float = absf(transform_world.basis.x.y)*half.x+absf(transform_world.basis.y.y)*half.y+absf(transform_world.basis.z.y)*half.z
+		low = minf(low,center.y-extent_y)
+	return low if low!=INF else global_position.y-ground_height
+
+func clearance() -> float:
+	return lowest_surface()-SURFACE_Y
+
+func correct_ground_penetration() -> float:
+	var gap: float = clearance()
+	if gap<CONTACT_SKIN:
+		global_position.y += CONTACT_SKIN-gap
+	return gap
+
+func sync_aircraft_visuals(_delta: float) -> void:
+	pass
+
+func update_damage_appearance() -> void:
+	for i in range(scuff_materials.size()):
+		scuff_materials[i].albedo_color = original_colors[i].lerp(Color("#66676a"),damage*0.42)
+
+func clear_debris() -> void:
+	for item in cosmetic_debris:
+		var node: Node3D = item["node"]
+		if is_instance_valid(node):
+			node.free()
+	cosmetic_debris.clear()
+
+func spawn_cosmetic_debris() -> void:
+	# Small generic visual fragments, not a real structural failure simulation.
+	var m := material(Color("#8d9297"))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 123
+	for i in range(8):
+		var node := MeshInstance3D.new()
+		var mesh := BoxMesh.new()
+		mesh.size = Vector3(0.18,0.06,0.28)*(1.8 if is_jet else 0.7)
+		node.mesh = mesh
+		node.material_override = m
+		add_child(node)
+		node.top_level = true
+		node.global_position = global_position+Vector3(rng.randf_range(-1.0,1.0),0.2,rng.randf_range(-1.0,1.0))
+		cosmetic_debris.append({"node":node,"v":Vector3(velocity.x*0.22+rng.randf_range(-2.0,2.0),rng.randf_range(0.5,2.0),velocity.z*0.22+rng.randf_range(-2.0,2.0)),"spin":Vector3(rng.randf_range(-2,2),rng.randf_range(-2,2),rng.randf_range(-2,2))})
+
+func update_debris(delta: float) -> void:
+	for i in range(cosmetic_debris.size()):
+		var item: Dictionary = cosmetic_debris[i]
+		var node: Node3D = item["node"]
+		var v: Vector3 = item["v"]
+		v.y -= 9.8*delta
+		node.global_position += v*delta
+		node.rotation += (item["spin"] as Vector3)*delta
+		if node.global_position.y<0.25:
+			node.global_position.y = 0.25
+			v.y = absf(v.y)*0.20
+			v.x *= exp(-delta*5.0)
+			v.z *= exp(-delta*5.0)
+		item["v"] = v
+		cosmetic_debris[i] = item
+
+func register_contact(severity: float) -> void:
+	contact_flash = maxf(contact_flash,0.35)
+	damage = clampf(damage+severity,0.0,1.0)
+	update_damage_appearance()
+	if damage>=0.75 and not disabled:
+		disabled = true
+		throttle = 0.0
+		engine_level = 0.0
+		damage_spin = Vector3(pitch_rate,0.0,roll_rate)
+		spawn_cosmetic_debris()
+
+func solve_ground(was_grounded: bool, delta: float) -> void:
+	# Every pose is projected above the ground using transformed mesh bounds.
+	# This also catches a complete crossing between physics frames.
+	var gap: float = clearance()
+	if gap<=CONTACT_SKIN or (was_grounded and velocity.y<=0.0):
+		var incoming: float = maxf(-velocity.y,0.0)
+		global_position.y += CONTACT_SKIN-gap
+		var awkward: float = 1.0-clampf(basis.y.dot(Vector3.UP),0.0,1.0)
+		var gear_penalty: float = 1.0-gear_extension if is_jet else 0.0
+		if not was_grounded:
+			# Stylized game damage, independent of any real aircraft limits.
+			var severity: float = clampf(incoming*0.045+awkward*0.55+gear_penalty*0.25-0.09,0.0,1.0)
+			if severity>0.015:
+				register_contact(severity)
+			velocity.y = incoming*lerpf(0.08,0.24,clampf(severity,0.0,1.0))
+			var skid: float = lerpf(0.10,0.70,maxf(awkward,gear_penalty))
+			velocity.x *= 1.0-skid*0.20
+			velocity.z *= 1.0-skid*0.20
+		else:
+			velocity.y = maxf(velocity.y,0.0)
+		on_ground = velocity.y<0.65
+		if on_ground:
+			velocity.y = 0.0
+			if not disabled:
+				# Gentle contacts recover to a supported attitude, not a snap through the floor.
+				bank = move_toward(bank,0.0,delta*1.8)
+				pitch = clampf(pitch,-0.08,0.20)
+				update_basis()
+				correct_ground_penetration()
+	else:
+		on_ground = false
+	last_clearance = clearance()
+
+func damaged_motion(delta: float) -> void:
+	# Non-graphic game-object motion with bounded spin, bounce and friction.
+	var was_grounded: bool = on_ground
+	throttle = 0.0
+	engine_level = move_toward(engine_level,0.0,delta*2.0)
+	if engine_audio!=null:
+		engine_audio.volume_db = lerpf(engine_audio.volume_db,-45.0,delta*2.0)
+	velocity.y -= 9.81*delta
+	velocity *= exp(-delta*(1.5 if on_ground else 0.12))
+	pitch = clampf(pitch+damage_spin.x*delta,-1.3,1.3)
+	bank = wrapf(bank+damage_spin.z*delta,-PI,PI)
+	heading = wrapf(heading+damage_spin.y*delta,-PI,PI)
+	damage_spin *= exp(-delta*(2.8 if on_ground else 0.75))
+	update_basis()
+	position += velocity*delta
+	sync_aircraft_visuals(delta)
+	solve_ground(was_grounded,delta)
+	if on_ground:
+		velocity.x *= exp(-delta*1.5)
+		velocity.z *= exp(-delta*1.5)
+	update_debris(delta)
+
 
 func toggle_gear() -> void:
 	if is_jet and not on_ground:
@@ -170,6 +342,7 @@ func wheel_at(pos: Vector3, radius: float, m: Material, hub: Material) -> void:
 
 func _ready() -> void:
 	build_model()
+	gather_contact_meshes(exterior)
 	reset(false)
 	create_engine_audio()
 
@@ -238,6 +411,12 @@ func build_model() -> void:
 	propeller.add_child(nose)
 
 func reset(airborne: bool = false) -> void:
+	clear_debris()
+	damage = 0.0
+	disabled = false
+	damage_spin = Vector3.ZERO
+	contact_flash = 0.0
+	update_damage_appearance()
 	position = Vector3(0,ground_height,-100.0)
 	velocity = Vector3.ZERO
 	pitch = 0.0
@@ -262,6 +441,10 @@ func reset(airborne: bool = false) -> void:
 		pitch = deg_to_rad(3.0)
 		throttle = 0.65
 	update_basis()
+	sync_aircraft_visuals(0.0)
+	if not airborne:
+		global_position.y += CONTACT_SKIN-clearance()
+	last_clearance = clearance()
 
 func update_basis() -> void:
 	basis = Basis(Vector3.UP,heading)*Basis(Vector3.RIGHT,pitch)*Basis(Vector3.BACK,bank)
@@ -299,6 +482,11 @@ func speed_mps() -> float:
 	return velocity.length()
 
 func _physics_process(delta: float) -> void:
+	contact_flash = move_toward(contact_flash,0.0,delta)
+	if disabled:
+		damaged_motion(delta)
+		return
+	var was_grounded: bool = on_ground
 	var input: Vector3 = controls(delta)
 	var speed: float = velocity.length()
 	var authority: float = smoothstep(game_control_speed*0.27,game_control_speed,speed)
@@ -357,18 +545,6 @@ func _physics_process(delta: float) -> void:
 		force -= ground_forward*clampf(rolling*game_mass*0.38,-(ground_braking if brake else ground_roll),(ground_braking if brake else ground_roll))
 	velocity += force/game_mass*delta
 	position += velocity*delta
-	if position.y<=ground_height:
-		position.y = ground_height
-		if is_jet:
-			gear_down = true
-		velocity.y = maxf(velocity.y,0.0)
-		on_ground = true
-		bank = 0.0
-		pitch = clampf(pitch,0.0,0.20)
-		if velocity.length()<0.35 and throttle<0.02:
-			velocity = Vector3.ZERO
-	elif position.y>ground_height+0.08:
-		on_ground = false
 	if position.length()>8500.0 or not position.is_finite():
 		reset(false)
 	aileron_l.rotation.x = -input.y*0.38
@@ -379,3 +555,8 @@ func _physics_process(delta: float) -> void:
 		f.rotation.x = -flap*0.45
 	if propeller!=null:
 		propeller.rotation.z = fposmod(propeller.rotation.z+delta*(5.0+throttle*80.0),TAU)
+	sync_aircraft_visuals(delta)
+	solve_ground(was_grounded,delta)
+	if on_ground and velocity.length()<0.35 and throttle<0.02:
+		velocity = Vector3.ZERO
+	update_debris(delta)

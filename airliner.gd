@@ -126,8 +126,7 @@ func build_model() -> void:
 	box(elevator,Vector3(0,0,0.34),Vector3(9.5,0.12,0.68),silver)
 	gear_leg(Vector3(0,-0.63,-12.2),true,dark,silver)
 
-func _physics_process(delta: float) -> void:
-	super._physics_process(delta)
+func sync_aircraft_visuals(delta: float) -> void:
 	for i in range(gear_nodes.size()):
 		var node: Node3D = gear_nodes[i]
 		node.rotation.x = (1.0-gear_extension)*PI*0.48

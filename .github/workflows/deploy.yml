@@ -1,4 +1,4 @@
-name: Project N64 Flight v0.4.0 - Build and Deploy
+name: Project N64 Flight v0.5.0 - Build and Deploy
 
 on:
   push:
@@ -65,6 +65,8 @@ jobs:
           set -euo pipefail
           "$HOME/.local/bin/godot" --headless --path . --fixed-fps 60 --script res://tests/flight_test.gd 2>&1 | tee /tmp/flight.log
           ! grep -E 'SCRIPT ERROR|Parse Error|ERROR:' /tmp/flight.log
+          "$HOME/.local/bin/godot" --headless --path . --fixed-fps 60 --script res://tests/contact_test.gd 2>&1 | tee /tmp/contact.log
+          ! grep -E 'SCRIPT ERROR|Parse Error|ERROR:' /tmp/contact.log
       - name: Export Web
         shell: bash
         run: |
