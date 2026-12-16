@@ -97,7 +97,7 @@ func wheel_disc(parent: Node3D, x: float, rad: float, depth: float, color: Color
 func make_wheel(offset: Vector3) -> void:
 	var pivot := Node3D.new()
 	add_child(pivot)
-	pivot.position = offset-Vector3.UP*REST
+	pivot.position = offset-Vector3.UP*ride
 	var spin := Node3D.new()
 	pivot.add_child(spin)
 	var side: float = signf(offset.x)
@@ -163,7 +163,7 @@ func update_steering(speed: float, forward_speed: float) -> void:
 	var body_slip: float = atan2(side_speed,maxf(absf(forward_speed),2.0))
 	# Speed sensitivity limits ordinary input, not the physical countersteer lock.
 	var physical_lock: float = 0.92 if drift_mode else 0.55
-	var road_lock: float = lerpf(physical_lock,0.12 if drift_mode else 0.10,smoothstep(3.0,32.0,speed))
+	var road_lock: float = minf(physical_lock,maxf(0.055,atan(2.665*(11.0 if drift_mode else 13.0)/maxf(speed*speed,1.0))))
 	if drift_mode and steer*body_slip<0.0:
 		road_lock = maxf(road_lock,minf(physical_lock,absf(body_slip)+0.12))
 	var central: float = steer*road_lock
@@ -198,6 +198,11 @@ func engine_torque(delta: float, speed: float, forward_speed: float) -> float:
 	var limiter: float = 1.0-smoothstep(7900.0,8500.0,engine_rpm)
 	var pedal: float = smooth_brake*0.50 if reverse_engaged else smooth_throttle
 	var torque: float = (520.0 if drift_mode else 440.0)*curve*ratio*FINAL_DRIVE*0.88*pedal*limiter
+	if drift_mode and not reverse_engaged:
+		# Progressive clutch engagement at launch; full engine torque at road speed.
+		torque = minf(torque,lerpf(2450.0,6500.0,smoothstep(4.0,19.0,speed)))
+	if reverse_engaged:
+		torque = minf(torque,1200.0)
 	if shift_timer>0.0:
 		torque *= 0.25
 	return -torque if reverse_engaged else torque
@@ -249,12 +254,13 @@ func _physics_process(delta: float) -> void:
 			wheel_loads[axle] += transfer
 			wheel_loads[axle+1] -= transfer
 	# Pass 2: apply normal and combined-slip tangential forces at each contact patch.
+	var previous_omega: Array[float] = omega.duplicate()
 	for i in range(4):
 		var share: float = (0.0 if i<2 else 0.5) if drift_mode else (0.22 if i<2 else 0.28)
 		# Limited slip differential: internal torque transfer, no net added torque.
 		var mate: int = i^1
 		var lock_rate: float = 12.0 if drift_mode and i>=2 else 3.0
-		var differential: float = clampf((omega[mate]-omega[i])*lock_rate,-350.0,350.0) if share>0.0 else 0.0
+		var differential: float = clampf((previous_omega[mate]-previous_omega[i])*lock_rate,-350.0,350.0) if share>0.0 else 0.0
 		var torque: float = axle_torque*share+differential
 		var service_brake: float = (2100.0 if i<2 else 1250.0)*smooth_brake if not reverse_engaged else 0.0
 		var parking_brake: float = 4200.0 if handbrake and i>=2 else 0.0
