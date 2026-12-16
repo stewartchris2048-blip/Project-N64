@@ -281,6 +281,11 @@ func build_cameras() -> void:
 	box(interior,Vector3(0,0.75,-0.65),Vector3(0.24,0.08,0.04),trim)
 	box(interior,Vector3(0,-0.20,0.02),Vector3(1.45,0.10,2.1),dash)
 	box(interior,Vector3(0,0.22,0.94),Vector3(1.42,0.78,0.12),dash)
+	# Close the footwell with an opaque firewall and kick panels.
+	box(interior,Vector3(0,0.035,-0.98),Vector3(1.48,0.54,0.10),dash)
+	for s in [-1.0,1.0]:
+		box(interior,Vector3(s*0.70,0.035,-0.65),Vector3(0.12,0.50,0.68),dash)
+	box(interior,Vector3(0,-0.20,-0.78),Vector3(1.48,0.10,0.65),dash)
 	# Right-hand-drive 3-spoke steering wheel, no hands.
 	wheel = Node3D.new()
 	wheel.position = Vector3(0.34,0.32,-0.43)
@@ -324,7 +329,7 @@ func label(parent: Node, pos: Vector2, text_value: String, font: int) -> Label:
 func build_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
-	label(layer,Vector2(7,4),"RWD DRIFT / V0.10.0" if car.get("drift_mode") else "COASTAL CIRCUIT / V0.10.0",10)
+	label(layer,Vector2(7,4),"RWD DRIFT / V0.10.1" if car.get("drift_mode") else "COASTAL CIRCUIT / V0.10.1",10)
 	lap_label = label(layer,Vector2(7,17),"LAP 1",11)
 	mode_label = label(layer,Vector2(242,4),"CHASE",10)
 	speed_label = label(layer,Vector2(224,197),"000 MPH",20)
