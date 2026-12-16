@@ -1,4 +1,4 @@
-name: Project N64 v0.13.0 - Build and Deploy
+name: Project N64 v0.14.0 - Build and Deploy
 
 on:
   push:
@@ -61,6 +61,8 @@ jobs:
           ! grep -E 'SCRIPT ERROR|Parse Error|ERROR:' /tmp/tire.log
           "$HOME/.local/bin/godot" --headless --path . --fixed-fps 120 --script res://tests/vehicle_test.gd 2>&1 | tee /tmp/vehicle.log
           ! grep -E 'SCRIPT ERROR|Parse Error|ERROR:' /tmp/vehicle.log
+          "$HOME/.local/bin/godot" --headless --path . --fixed-fps 120 --script res://tests/track_test.gd 2>&1 | tee /tmp/track.log
+          ! grep -E 'SCRIPT ERROR|Parse Error|ERROR:' /tmp/track.log
       - name: Export Web
         shell: bash
         run: |

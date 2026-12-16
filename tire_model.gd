@@ -28,7 +28,7 @@ static func arcade_force(vx: float, vy: float, requested_x: float, cap: float, l
 		return Vector2.ZERO
 	if locked:
 		var slip := Vector2(-vx,-vy)
-		return slip.normalized()*cap*0.76*minf(slip.length()/1.8,1.0)
+		return slip.normalized()*cap*(0.38 if drift else 0.76)*minf(slip.length()/1.8,1.0)
 	var slip_angle: float = atan2(vy,maxf(absf(vx),2.5))
 	var stiffness: float = 5.0 if drift else 7.0
 	var lateral: float = -tanh(slip_angle*stiffness)*cap*clampf(lateral_scale,0.35,1.0)

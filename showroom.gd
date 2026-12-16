@@ -10,6 +10,8 @@ var dragging: bool = false
 var last_gamepad_buttons: Dictionary = {}
 var status: Label
 var title_label: Label
+var track_label: Label
+var selected_track: int = 0
 
 func _ready() -> void:
 	var world := WorldEnvironment.new()
@@ -49,6 +51,7 @@ func _ready() -> void:
 	var sh := place_mesh(shadow,Vector3(0,0.003,0),Color("#29333e"))
 	sh.scale = Vector3(1.03,1,1.95)
 	sh.position.z = -0.155
+	selected_track = int(get_tree().get_meta("track_id",0))
 	make_car()
 	camera = Camera3D.new()
 	camera.fov = 48
@@ -103,9 +106,42 @@ func build_ui() -> void:
 		root.add_child(bar)
 	ui_label(root,Vector2(9,2),"PROJECT N64 / 1999",10,Color("#91aabd"))
 	title_label = ui_label(root,Vector2(9,12),"R34 DRIFT / RWD" if get_tree().get_meta("drift_mode",false) else "SKYLINE GT-R R34",13,Color("#f0f3ed"))
-	ui_label(root,Vector2(254,10),"V0.13.0",11,Color("#e2ae5f"))
+	ui_label(root,Vector2(254,10),"V0.14.0",11,Color("#e2ae5f"))
 	status = ui_label(root,Vector2(9,209),"A/D orbit   W/S zoom   C paint   R reset",10,Color("#eef0e7"))
-	ui_label(root,Vector2(9,222),"T: swap AWD/RWD  |  G: drive",9,Color("#a3bacd"))
+	ui_label(root,Vector2(9,222),"T: car   M: track   G: drive",9,Color("#a3bacd"))
+	var panel := ColorRect.new()
+	panel.position = Vector2(0,168)
+	panel.size = Vector2(320,39)
+	panel.color = Color("#101a26")
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(panel)
+	track_label = ui_label(root,Vector2(9,170),"",10,Color("#e2ae5f"))
+	var track_button := Button.new()
+	track_button.text = "CHANGE TRACK"
+	track_button.position = Vector2(9,185)
+	track_button.size = Vector2(143,20)
+	track_button.add_theme_font_size_override("font_size",9)
+	track_button.pressed.connect(cycle_track)
+	root.add_child(track_button)
+	var drive_button := Button.new()
+	drive_button.text = "DRIVE >"
+	drive_button.position = Vector2(158,185)
+	drive_button.size = Vector2(153,20)
+	drive_button.add_theme_font_size_override("font_size",10)
+	drive_button.pressed.connect(start_drive)
+	root.add_child(drive_button)
+	refresh_track()
+
+func refresh_track() -> void:
+	track_label.text = "01  COASTAL CIRCUIT / RACE" if selected_track==0 else "02  SWITCHBACK PARK / DRIFT"
+	get_tree().set_meta("track_id",selected_track)
+
+func cycle_track() -> void:
+	selected_track = (selected_track+1)%2
+	refresh_track()
+
+func start_drive() -> void:
+	get_tree().change_scene_to_file("res://circuit.tscn")
 
 func _process(delta: float) -> void:
 	var orbit: float = float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A))
@@ -126,6 +162,10 @@ func _process(delta: float) -> void:
 		pad_button(id,JOY_BUTTON_A,1)
 		pad_button(id,JOY_BUTTON_B,2)
 		pad_button(id,JOY_BUTTON_Y,3)
+		pad_button(id,JOY_BUTTON_DPAD_RIGHT,4)
+		pad_button(id,JOY_BUTTON_DPAD_LEFT,4)
+		pad_button(id,JOY_BUTTON_X,5)
+		pad_button(id,JOY_BUTTON_START,6)
 	if absf(orbit)>0.05 or absf(zoom)>0.05 or absf(tilt)>0.05:
 		auto_spin = false
 	angle += (orbit*1.6 + (0.30 if auto_spin else 0.0))*delta
@@ -140,8 +180,14 @@ func pad_button(id: int, button: JoyButton, action: int) -> void:
 			car.call("next_paint")
 		elif action == 2:
 			reset_view()
-		else:
+		elif action == 3:
 			auto_spin = not auto_spin
+		elif action == 4:
+			cycle_track()
+		elif action == 5:
+			swap_car()
+		elif action == 6:
+			start_drive()
 	last_gamepad_buttons[button] = held
 
 func reset_view() -> void:
@@ -159,7 +205,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode:
 			KEY_T: swap_car()
-			KEY_G: get_tree().change_scene_to_file("res://circuit.tscn")
+			KEY_M: cycle_track()
+			KEY_G: start_drive()
 			KEY_C: car.call("next_paint")
 			KEY_R: reset_view()
 			KEY_SPACE: auto_spin = not auto_spin
