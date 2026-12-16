@@ -164,7 +164,7 @@ func label(parent: Node, pos: Vector2, value: String, size: int) -> Label:
 func build_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
-	label(layer,Vector2(6,3),"PROJECT N64 / FLIGHT V0.1.0",10)
+	label(layer,Vector2(6,3),"PROJECT N64 / FLIGHT V0.1.1",10)
 	hud = label(layer,Vector2(6,16),"",11)
 	status = label(layer,Vector2(6,75),"",11)
 	label(layer,Vector2(6,213),"W/S pitch  A/D roll  Q/E yaw  SHIFT/CTRL power",9)

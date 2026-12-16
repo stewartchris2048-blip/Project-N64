@@ -1,4 +1,4 @@
-name: Project N64 Flight v0.1.0 - Build and Deploy
+name: Project N64 Flight v0.1.1 - Build and Deploy
 
 on:
   push:

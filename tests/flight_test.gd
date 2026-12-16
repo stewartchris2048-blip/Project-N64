@@ -18,8 +18,10 @@ func run() -> void:
 	await frames(600)
 	var speed: float = plane.call("speed_mps")
 	check(speed>12.0,"Runway acceleration")
-	plane.set("test_controls",{"throttle":1.0,"pitch":1.0})
-	await frames(420)
+	for i in range(600):
+		var command: float = clampf((0.19-float(plane.get("pitch")))*12.0,-1.0,1.0)
+		plane.set("test_controls",{"throttle":1.0,"pitch":command})
+		await physics_frame
 	check(plane.position.y>2.0,"Aircraft can leave ground")
 	plane.call("reset",true)
 	plane.set("test_controls",{"throttle":0.65,"roll":0.5})

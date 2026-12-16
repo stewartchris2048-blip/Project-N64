@@ -2,7 +2,7 @@
 
 A fictionalized civilian flight game, built in Godot 4.5.1 with 320×240 graphics. Not a real-world flight training tool.
 
-## v0.1.0
+## v0.1.1
 
 Procedural high-wing prop plane, arcade aerodynamic forces, runway and coastal scenery, chase and cockpit cameras, game HUD, movable controls and fixed landing gear.
 
