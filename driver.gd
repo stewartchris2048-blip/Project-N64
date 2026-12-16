@@ -2,8 +2,8 @@ extends RigidBody3D
 # Four independent raycast spring/damper contacts. SI units; front = -Z.
 const RADIUS: float = 0.329
 const REST: float = 0.32
-const SPRING: float = 32000.0
-const DAMPER: float = 4300.0
+const SPRING: float = 26000.0
+const DAMPER: float = 3100.0
 const MAX_TRAVEL: float = 0.20
 const OFFSETS: Array[Vector3] = [
 	Vector3(-0.765,0.12,-1.49),Vector3(0.765,0.12,-1.49),
@@ -23,8 +23,9 @@ var grounded: int = 0
 func _ready() -> void:
 	mass = 1500.0
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
-	center_of_mass = Vector3(0,-0.09,-0.10)
-	linear_damp = 0.03
+	center_of_mass = Vector3(0,0.03,-0.10)
+	linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
+	linear_damp = 0.015
 	angular_damp = 0.35
 	can_sleep = false
 	continuous_cd = true
@@ -118,7 +119,7 @@ func _physics_process(delta: float) -> void:
 	var forward: Vector3 = -global_basis.z.normalized()
 	var speed: float = linear_velocity.length()
 	var max_steer: float = lerpf(0.52,0.105,clampf(speed/60.0,0.0,1.0))
-	var drive: float = 8600.0*throttle*clampf(1.0-speed/79.0,0.0,1.0)
+	var drive: float = 14500.0*throttle*clampf(1.0-speed/79.0,0.0,1.0)
 	var space := get_world_3d().direct_space_state
 	grounded = 0
 	for i in range(4):
@@ -126,11 +127,14 @@ func _physics_process(delta: float) -> void:
 		var origin: Vector3 = to_global(local)
 		var query := PhysicsRayQueryParameters3D.create(origin,origin-up*(REST+RADIUS+MAX_TRAVEL))
 		query.exclude = [get_rid()]
+		query.hit_back_faces = true
 		var hit := space.intersect_ray(query)
 		var travel: float = REST+MAX_TRAVEL
 		if not hit.is_empty():
 			var point: Vector3 = hit["position"]
 			var normal: Vector3 = hit["normal"]
+			if normal.dot(up)<0.0:
+				normal = -normal
 			if normal.dot(up)>0.45:
 				grounded += 1
 				travel = clampf(origin.distance_to(point)-RADIUS,REST-MAX_TRAVEL,REST+MAX_TRAVEL)
@@ -149,7 +153,7 @@ func _physics_process(delta: float) -> void:
 				if collider != null and collider.has_meta("grass"):
 					grip = 0.48
 				if handbrake and i>=2:
-					grip *= 0.38
+					grip *= 0.18
 				var lateral_force: float = -lateral*3900.0
 				var long_force: float = drive*(0.22 if i<2 else 0.28)
 				if brake>0.01:
@@ -158,12 +162,16 @@ func _physics_process(delta: float) -> void:
 					elif throttle<0.01:
 						long_force -= 650.0*brake
 				if handbrake and i>=2:
-					long_force -= clampf(longitudinal*2400.0,-3200.0,3200.0)
+					long_force = -clampf(longitudinal*9000.0,-10000.0,10000.0)
 				long_force -= longitudinal*22.0
 				var force := tire_forward*long_force+tire_right*lateral_force
-				force = force.limit_length(spring_force*grip)
+				if handbrake and i>=2:
+					force = tire_forward*clampf(long_force,-spring_force*0.85,spring_force*0.85)+tire_right*clampf(lateral_force,-spring_force*grip,spring_force*grip)
+				else:
+					force = force.limit_length(spring_force*grip)
 				apply_force(force,arm)
-				wheel_angles[i] -= longitudinal/RADIUS*delta
+				if not (handbrake and i>=2):
+					wheel_angles[i] -= longitudinal/RADIUS*delta
 		compression[i] = REST-travel
 		wheel_pivots[i].position = local-Vector3.UP*travel
 		wheel_pivots[i].rotation.y = steer*max_steer if i<2 else 0.0
@@ -174,7 +182,7 @@ func _physics_process(delta: float) -> void:
 		apply_central_force(-up*minf(speed*speed*0.34,1900.0))
 		# Anti-roll bars oppose left/right compression difference, without faking chassis rotation.
 		for axle in [0,2]:
-			var anti: float = clampf((compression[axle]-compression[axle+1])*6500.0,-1500.0,1500.0)
+			var anti: float = clampf((compression[axle]-compression[axle+1])*3500.0,-1000.0,1000.0)
 			apply_force(up*anti,global_basis*OFFSETS[axle])
 			apply_force(-up*anti,global_basis*OFFSETS[axle+1])
 	if global_position.y < -8.0:

@@ -97,18 +97,18 @@ func sample_track() -> void:
 		var b: Vector3 = anchors[i]
 		var c: Vector3 = anchors[(i+1)%anchors.size()]
 		var d: Vector3 = anchors[(i+2)%anchors.size()]
-		var steps: int = maxi(6,ceili(b.distance_to(c)/4.0))
+		var steps: int = maxi(6,ceili(b.distance_to(c)/5.0))
 		for j in range(steps):
 			var t: float = float(j)/float(steps)
 			var p: Vector3 = 0.5*((2.0*b)+(-a+c)*t+(2.0*a-5.0*b+4.0*c-d)*t*t+(-a+3.0*b-3.0*c+d)*t*t*t)
-			path_points.append(p)
+			path_points.append(p*0.70)
 
 func side_at(i: int) -> Vector3:
 	var t: Vector3 = (path_points[(i+1)%path_points.size()]-path_points[posmod(i-1,path_points.size())]).normalized()
 	return t.cross(Vector3.UP).normalized()
 
 func quad(st: SurfaceTool,a: Vector3,b: Vector3,c: Vector3,d: Vector3) -> void:
-	for v in [a,b,c,a,c,d]:
+	for v in [a,c,b,a,d,c]:
 		st.set_normal(Vector3.UP)
 		st.add_vertex(v)
 
@@ -222,11 +222,11 @@ func build_scenery() -> void:
 		leaf.position = p+Vector3.UP*height*0.65
 		add_child(leaf)
 	for i in range(8):
-		var p := Vector3(-69,0,105.0-float(i)*14.0)
-		box(self,p+Vector3.UP*1.8,Vector3(8,3.6,11),building)
-		box(self,p+Vector3.UP*3.7,Vector3(8.6,0.25,11.6),roof)
+		var p := Vector3(-49,0,73.5-float(i)*9.8)
+		box(self,p+Vector3.UP*1.8,Vector3(6,3.6,8),building)
+		box(self,p+Vector3.UP*3.7,Vector3(6.6,0.25,8.6),roof)
 		for j in range(3):
-			box(self,p+Vector3(4.02,1.8,-3.5+float(j)*3.5),Vector3(0.04,1.1,2.6),roof)
+			box(self,p+Vector3(3.02,1.8,-2.5+float(j)*2.5),Vector3(0.04,1.1,1.8),roof)
 	# Tall start gantry and painted banner.
 	var p: Vector3 = path_points[0]
 	var side: Vector3 = side_at(0)
@@ -271,12 +271,16 @@ func build_cameras() -> void:
 	box(interior,Vector3(0,0.23,-0.64),Vector3(0.25,0.35,0.25),trim)
 	box(interior,Vector3(0,0.39,-0.49),Vector3(0.17,0.15,0.21),dash)
 	for s in [-1.0,1.0]:
-		box(interior,Vector3(s*0.72,0.28,-0.05),Vector3(0.085,0.22,1.35),dash)
+		box(interior,Vector3(s*0.72,0.12,0.02),Vector3(0.12,0.57,1.70),dash)
+		box(interior,Vector3(s*0.70,0.40,0.02),Vector3(0.12,0.07,1.70),trim)
+		box(interior,Vector3(s*0.69,0.61,0.66),Vector3(0.10,0.49,0.14),trim)
 		var pillar := box(interior,Vector3(s*0.64,0.58,-0.79),Vector3(0.075,0.72,0.09),trim)
 		pillar.rotation.x = 0.64
 		pillar.rotation.z = s*0.16
-	box(interior,Vector3(0,0.80,-0.44),Vector3(1.15,0.07,0.12),trim)
-	box(interior,Vector3(0,0.70,-0.52),Vector3(0.24,0.08,0.04),trim)
+	box(interior,Vector3(0,0.85,0.20),Vector3(1.42,0.065,1.45),trim)
+	box(interior,Vector3(0,0.75,-0.65),Vector3(0.24,0.08,0.04),trim)
+	box(interior,Vector3(0,-0.20,0.02),Vector3(1.45,0.10,2.1),dash)
+	box(interior,Vector3(0,0.22,0.94),Vector3(1.42,0.78,0.12),dash)
 	# Right-hand-drive 3-spoke steering wheel, no hands.
 	wheel = Node3D.new()
 	wheel.position = Vector3(0.34,0.32,-0.43)
@@ -297,7 +301,7 @@ func build_cameras() -> void:
 		spoke.rotation.z = -a
 	box(wheel,Vector3.ZERO,Vector3(0.13,0.10,0.045),rim)
 	cockpit = Camera3D.new()
-	cockpit.position = Vector3(0.34,0.66,0.20)
+	cockpit.position = Vector3(0.34,0.65,0.10)
 	cockpit.rotation.x = -0.055
 	cockpit.fov = 78.0
 	cockpit.near = 0.035
@@ -320,7 +324,7 @@ func label(parent: Node, pos: Vector2, text_value: String, font: int) -> Label:
 func build_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
-	label(layer,Vector2(7,4),"COASTAL CIRCUIT / V0.8.0",10)
+	label(layer,Vector2(7,4),"COASTAL CIRCUIT / V0.9.0",10)
 	lap_label = label(layer,Vector2(7,17),"LAP 1",11)
 	mode_label = label(layer,Vector2(242,4),"CHASE",10)
 	speed_label = label(layer,Vector2(224,197),"000 MPH",20)
@@ -331,6 +335,8 @@ func toggle_camera() -> void:
 	interior.visible = cockpit_mode
 	# Opaque exterior cabin is hidden for the cockpit view; interior supplies its own geometry.
 	car.get("model").visible = not cockpit_mode
+	for pivot in car.get("wheel_pivots"):
+		pivot.visible = not cockpit_mode
 	if cockpit_mode:
 		cockpit.make_current()
 	else:
