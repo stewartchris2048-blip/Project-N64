@@ -13,6 +13,7 @@ var drift_mode: bool = false
 var ride: float = REST
 var steer: float = 0.0
 var throttle: float = 0.0
+var smooth_throttle: float = 0.0
 var brake: float = 0.0
 var handbrake: bool = false
 var wheel_pivots: Array[Node3D] = []
@@ -129,12 +130,13 @@ func _physics_process(delta: float) -> void:
 		throttle = maxf(throttle,maxf(0.0,Input.get_joy_axis(id,JOY_AXIS_TRIGGER_RIGHT)))
 		brake = maxf(brake,maxf(0.0,Input.get_joy_axis(id,JOY_AXIS_TRIGGER_LEFT)))
 		handbrake = handbrake or Input.is_joy_button_pressed(id,JOY_BUTTON_A)
-	steer = move_toward(steer,target,delta*2.4)
+	steer = move_toward(steer,target,delta*(1.65 if drift_mode else 2.4))
+	smooth_throttle = move_toward(smooth_throttle,throttle,delta*2.0)
 	var up: Vector3 = global_basis.y.normalized()
 	var forward: Vector3 = -global_basis.z.normalized()
 	var speed: float = linear_velocity.length()
-	var max_steer: float = lerpf(0.85,0.30,clampf(speed/45.0,0.0,1.0)) if drift_mode else lerpf(0.55,0.12,clampf(speed/40.0,0.0,1.0))
-	var drive: float = minf(11000.0 if drift_mode else 9500.0,(260000.0 if drift_mode else 210000.0)/maxf(speed,5.0))*throttle
+	var max_steer: float = lerpf(0.80,0.13,clampf(speed/25.0,0.0,1.0)) if drift_mode else lerpf(0.55,0.12,clampf(speed/40.0,0.0,1.0))
+	var drive: float = minf(7600.0 if drift_mode else 9500.0,(230000.0 if drift_mode else 210000.0)/maxf(speed,5.0))*smooth_throttle
 	var space := get_world_3d().direct_space_state
 	grounded = 0
 	for i in range(4):
@@ -165,7 +167,7 @@ func _physics_process(delta: float) -> void:
 				var tire_right: Vector3 = tire_forward.cross(normal).normalized()
 				var longitudinal: float = contact_velocity.dot(tire_forward)
 				var lateral: float = contact_velocity.dot(tire_right)
-				var grip: float = 1.12 if drift_mode else 1.15
+				var grip: float = (1.18 if i<2 else 1.26) if drift_mode else 1.15
 				var collider: Object = hit["collider"]
 				if collider != null and collider.has_meta("grass") and not get_parent().call("on_asphalt",point):
 					grip = 0.48
@@ -173,6 +175,10 @@ func _physics_process(delta: float) -> void:
 				var capacity: float = grip*spring_force*clampf(pow(maxf(spring_force,100.0)/3700.0,-0.10),0.8,1.2)
 				var drive_share: float = (0.0 if i<2 else 0.5) if drift_mode else (0.22 if i<2 else 0.28)
 				var torque: float = drive*drive_share*RADIUS
+				# Mild traction assistance prevents abrupt power oversteer during normal driving.
+				if drift_mode and i>=2 and not handbrake:
+					var excess: float = maxf(0.0,omega[i]*RADIUS-longitudinal-1.5)
+					torque *= clampf(1.0-excess/9.0,0.40,1.0)
 				if brake>0.01 and speed<0.8 and throttle<0.01:
 					torque -= 450.0*brake
 				var total_force := Vector2.ZERO
@@ -185,7 +191,7 @@ func _physics_process(delta: float) -> void:
 					var angle: float = atan2(lateral,maxf(absf(longitudinal),2.5))
 					var demand := Vector2(slip*8.0,-angle*5.0)
 					var magnitude: float = demand.length()
-					var response: float = tanh(magnitude)*lerpf(1.0,0.78,clampf((magnitude-1.4)/4.0,0.0,1.0))
+					var response: float = tanh(magnitude)*lerpf(1.0,0.88,clampf((magnitude-1.4)/4.0,0.0,1.0))
 					var tire := demand.normalized()*capacity*response
 					if locked:
 						var slide := Vector2(-longitudinal,-lateral)
