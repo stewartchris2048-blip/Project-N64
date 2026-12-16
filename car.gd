@@ -105,8 +105,8 @@ func build_body() -> void:
 	# Reference-derived station loft: short blunt nose, broad front fenders,
 	# taper at the doors, rear haunches, rounded bumper corners.
 	var specs: Array = [
-		[-2.30,0.72,0.755,0.18],[-2.26,0.80,0.78,0.16],
-		[-2.17,0.855,0.81,0.16],[-1.99,0.87,0.825,0.18],
+		[-2.30,0.72,0.755,0.295],[-2.26,0.80,0.78,0.275],
+		[-2.17,0.855,0.81,0.235],[-1.99,0.87,0.825,0.205],
 		[-1.87,0.88,0.84,0.22],[-1.79,0.89,0.845,0.48],
 		[-1.69,0.8925,0.85,0.60],[-1.49,0.8925,0.86,0.685],
 		[-1.29,0.8925,0.865,0.60],[-1.19,0.88,0.87,0.48],
@@ -134,7 +134,7 @@ func build_body() -> void:
 				direction = Vector3.DOWN
 			panel([r[j],r[k],t[k],t[j]],dark if j == 11 else paint,direction)
 	# Front is built as individual bumper fascia pieces instead of a solid cap.
-	panel(rings[-1],paint,Vector3.BACK)
+	build_rear_fascia()
 	box_at(Vector3(0,0.24,0),Vector3(1.25,0.10,3.76),dark)
 	build_fascia()
 
@@ -143,23 +143,38 @@ func front_quad(x1: float, x2: float, y1: float, y2: float, z: float, material: 
 
 func build_fascia() -> void:
 	# Dark backing recessed behind the front painted bumper pieces.
-	front_quad(-0.73,0.73,0.18,0.75,-2.255,dark)
+	front_quad(-0.73,0.73,0.295,0.75,-2.255,dark)
 	front_quad(-0.74,0.74,0.745,0.765,-2.30,paint)
-	front_quad(-0.75,0.75,0.18,0.26,-2.31,paint)
+	front_quad(-0.75,0.75,0.295,0.35,-2.30,paint)
 	front_quad(-0.75,0.75,0.51,0.565,-2.31,paint)
 	front_quad(-0.75,0.75,0.565,0.595,-2.30,paint)
 	for side in [-1.0,1.0]:
 		var sign_x: float = side
-		front_quad(sign_x*0.40,sign_x*0.50,0.26,0.51,-2.31,paint)
-		front_quad(sign_x*0.69,sign_x*0.75,0.26,0.51,-2.29,paint)
+		front_quad(sign_x*0.40,sign_x*0.50,0.35,0.51,-2.31,paint)
+		front_quad(sign_x*0.69,sign_x*0.75,0.35,0.51,-2.29,paint)
 		front_quad(sign_x*0.27,sign_x*0.31,0.595,0.745,-2.30,paint)
 		front_quad(sign_x*0.50,sign_x*0.70,0.43,0.51,-2.30,paint)
-		panel([Vector3(sign_x*0.75,0.18,-2.30),Vector3(sign_x*0.80,0.16,-2.26),Vector3(sign_x*0.80,0.78,-2.26),Vector3(sign_x*0.75,0.755,-2.30)],paint,Vector3(sign_x,0,-1))
+		panel([Vector3(sign_x*0.75,0.295,-2.30),Vector3(sign_x*0.80,0.275,-2.26),Vector3(sign_x*0.80,0.78,-2.26),Vector3(sign_x*0.75,0.755,-2.30)],paint,Vector3(sign_x,0,-1))
 	# Thin lower lip and recessed intercooler fins.
-	box_at(Vector3(0,0.155,-2.255),Vector3(1.59,0.035,0.13),dark)
-	for i in range(7):
-		front_quad(-0.38,0.38,0.275+float(i)*0.03,0.282+float(i)*0.03,-2.272,alloy)
+	panel([Vector3(-0.74,0.285,-2.31),Vector3(0.74,0.285,-2.31),Vector3(0.79,0.245,-2.21),Vector3(-0.79,0.245,-2.21)],dark,Vector3.DOWN)
+	for i in range(5):
+		front_quad(-0.38,0.38,0.36+float(i)*0.027,0.367+float(i)*0.027,-2.272,alloy)
 	front_quad(-0.255,0.255,0.606,0.732,-2.265,dark)
+
+func rear_quad(x1: float, x2: float, y1: float, y2: float, z: float, material: Material) -> void:
+	panel([Vector3(x1,y1,z),Vector3(x2,y1,z),Vector3(x2,y2,z),Vector3(x1,y2,z)],material,Vector3.BACK)
+
+func build_rear_fascia() -> void:
+	# Separate trunk, recessed plate pocket and shaped painted bumper.
+	rear_quad(-0.75,0.75,0.25,0.84,2.295,paint)
+	rear_quad(-0.71,0.71,0.82,0.835,2.306,dark)
+	rear_quad(-0.72,0.72,0.465,0.48,2.306,dark)
+	rear_quad(-0.22,0.22,0.505,0.635,2.302,dark)
+	panel([Vector3(-0.70,0.265,2.24),Vector3(0.70,0.265,2.24),Vector3(0.77,0.38,2.30),Vector3(-0.77,0.38,2.30)],paint,Vector3(0,-0.4,1))
+	rear_quad(-0.52,0.52,0.265,0.30,2.245,dark)
+	for side in [-1.0,1.0]:
+		var x: float = side
+		panel([Vector3(x*0.75,0.38,2.30),Vector3(x*0.80,0.24,2.26),Vector3(x*0.80,0.80,2.26),Vector3(x*0.75,0.84,2.30)],paint,Vector3(x,0,1))
 
 func window_panel(p: Array, outward: Vector3, inset: float = 0.075) -> void:
 	panel(p, paint, outward)
@@ -246,20 +261,20 @@ func build_details() -> void:
 		panel([Vector3(s*0.847,0.76,0.53),Vector3(s*0.850,0.76,0.545),Vector3(s*0.838,0.27,0.45),Vector3(s*0.835,0.27,0.435)],dark,Vector3(s,0,0))
 		# Four iconic circular tail lights, larger outer and smaller inner.
 		for outer in [true,false]:
-			var x: float = s*(0.64 if outer else 0.38)
-			var rad: float = 0.124 if outer else 0.094
-			rear_disc(x,0.685,2.315,rad+0.013,0.035,dark)
-			rear_disc(x,0.685,2.340,rad,0.024,tail)
-			rear_disc(x,0.685,2.354,rad*0.66,0.008,mat(Color("#d93236")))
+			var x: float = s*(0.61 if outer else 0.365)
+			var rad: float = 0.108 if outer else 0.085
+			rear_disc(x,0.705,2.301,rad+0.009,0.014,dark)
+			rear_disc(x,0.705,2.312,rad,0.010,tail)
+			rear_disc(x,0.705,2.319,rad*0.64,0.005,mat(Color("#d93236")))
 		box_at(Vector3(s*0.59,1.045,1.84),Vector3(0.075,0.21,0.17),paint)
 		box_at(Vector3(s*0.82,1.15,1.86),Vector3(0.025,0.095,0.30),paint)
 	box_at(Vector3(0,1.16,1.86),Vector3(1.67,0.045,0.29),paint)
-	box_at(Vector3(0,0.40,2.314),Vector3(1.42,0.13,0.04),dark)
-	box_at(Vector3(0,0.57,2.325),Vector3(0.30,0.115,0.035),alloy)
+	rear_quad(-0.10,0.10,0.35,0.39,2.306,dark)
+	rear_quad(-0.155,0.155,0.535,0.607,2.310,alloy)
 	box_at(Vector3(0.25,0.83,2.317),Vector3(0.07,0.035,0.013),alloy)
 	box_at(Vector3(0.29,0.83,2.33),Vector3(0.025,0.035,0.010),tail)
-	rear_disc(-0.59,0.25,2.33,0.067,0.13,alloy)
-	rear_disc(-0.59,0.25,2.399,0.045,0.012,dark)
+	rear_disc(-0.59,0.23,2.24,0.052,0.13,alloy)
+	rear_disc(-0.59,0.23,2.309,0.039,0.008,dark)
 
 func cylinder_at(pos: Vector3, radius: float, depth: float, material: Material, segments: int = 12) -> void:
 	var mesh := CylinderMesh.new()

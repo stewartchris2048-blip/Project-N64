@@ -1,4 +1,4 @@
-# Project N64 — v0.4.0
+# Project N64 — v0.5.0
 
 An original N64-era arcade driving game in development. This first milestone is a car-model inspection garage, not a driving demo.
 
@@ -27,3 +27,5 @@ Web export files use a commit-specific name to prevent stale browser cache mixin
 V0.3.0 refines the roof, windshield rake, fender shoulders, hood and spoiler. Garage starts with a stationary inspection camera.
 
 V0.4.0: reference-based body station loft, forward cabin, recessed multi-piece front fascia and taller reflector headlamps. Reference: https://www.nissan-global.com/EN/HERITAGE_COLLECTION/skyline_gt-r_1999.html . Hand-modeled approximation, not a scan.
+
+V0.5.0: upturned front lower bumper, shorter lip, sculpted painted rear bumper, recessed plate surround, thinner rear lamp housings.
