@@ -5,7 +5,7 @@ var camera: Camera3D
 var angle: float = -0.92
 var pitch: float = 0.28
 var distance: float = 7.1
-var auto_spin: bool = true
+var auto_spin: bool = false
 var dragging: bool = false
 var last_gamepad_buttons: Dictionary = {}
 var status: Label
@@ -102,7 +102,7 @@ func build_ui() -> void:
 		root.add_child(bar)
 	ui_label(root,Vector2(9,2),"PROJECT N64 / 1999",10,Color("#91aabd"))
 	ui_label(root,Vector2(9,12),"SKYLINE GT-R R34",13,Color("#f0f3ed"))
-	ui_label(root,Vector2(254,10),"V0.2.1",11,Color("#e2ae5f"))
+	ui_label(root,Vector2(254,10),"V0.3.0",11,Color("#e2ae5f"))
 	status = ui_label(root,Vector2(9,209),"A/D orbit   W/S zoom   C paint   R reset",10,Color("#eef0e7"))
 	ui_label(root,Vector2(9,222),"Drag / stick: view  |  Space: auto orbit",9,Color("#a3bacd"))
 
@@ -147,7 +147,7 @@ func reset_view() -> void:
 	angle = -0.92
 	pitch = 0.28
 	distance = 7.1
-	auto_spin = true
+	auto_spin = false
 
 func update_camera() -> void:
 	var target := Vector3(0,0.63,0)

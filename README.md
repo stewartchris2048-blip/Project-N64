@@ -1,4 +1,4 @@
-# Project N64 — v0.2.1
+# Project N64 — v0.3.0
 
 An original N64-era arcade driving game in development. This first milestone is a car-model inspection garage, not a driving demo.
 
@@ -23,3 +23,5 @@ https://stewartchris2048-blip.github.io/Project-N64/
 Car visuals and browser performance need on-device testing. Roads and driving physics are deliberately deferred.
 
 Web export files use a commit-specific name to prevent stale browser cache mixing builds. The root index is the latest launcher.
+
+V0.3.0 refines the roof, windshield rake, fender shoulders, hood and spoiler. Garage starts with a stationary inspection camera.

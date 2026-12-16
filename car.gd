@@ -92,42 +92,45 @@ func box_at(pos: Vector3, size: Vector3, material: Material, yaw: float = 0.0) -
 
 func ring(z: float, w: float, top: float, bottom: float) -> Array:
 	return [
-		Vector3(-w * 0.94, bottom, z), Vector3(-w, bottom + 0.045, z),
-		Vector3(-w, top - 0.065, z), Vector3(-w * 0.91, top, z),
-		Vector3(w * 0.91, top, z), Vector3(w, top - 0.065, z),
-		Vector3(w, bottom + 0.045, z), Vector3(w * 0.94, bottom, z)
+		Vector3(-w*0.89,bottom,z),Vector3(-w*0.96,bottom+0.045,z),
+		Vector3(-w,maxf(bottom+0.06,0.55),z),Vector3(-w*0.99,top-0.115,z),
+		Vector3(-w*0.87,top-0.027,z),Vector3(-w*0.64,top,z),
+		Vector3(w*0.64,top,z),Vector3(w*0.87,top-0.027,z),
+		Vector3(w*0.99,top-0.115,z),Vector3(w,maxf(bottom+0.06,0.55),z),
+		Vector3(w*0.96,bottom+0.045,z),Vector3(w*0.89,bottom,z)
 	]
 
 func build_body() -> void:
-	# Boxy R34 nose, long hood, raised rear deck, and flared fenders.
-	# Real dimensions inform the 4.60 m length / 1.785 m width.
+	# 4.60 m overall body, 1.785 m nominal fender width, 2.665 m wheelbase.
+	# A low nose, subtly rising hood, separate rounded shoulders and short trunk.
 	var specs: Array = [
-		[-2.30,0.79,0.76,0.20],[-2.22,0.85,0.79,0.18],
-		[-1.89,0.86,0.81,0.19],[-1.76,0.87,0.84,0.23],
-		[-1.69,0.8925,0.86,0.43],[-1.59,0.8925,0.87,0.58],
-		[-1.39,0.8925,0.88,0.69],[-1.19,0.8925,0.88,0.58],
-		[-1.09,0.88,0.87,0.43],[-1.02,0.85,0.86,0.23],
-		[-0.76,0.84,0.88,0.22],[0.65,0.84,0.90,0.22],
-		[0.90,0.87,0.92,0.23],[0.975,0.8925,0.93,0.43],
-		[1.075,0.8925,0.94,0.58],[1.275,0.8925,0.95,0.69],
-		[1.475,0.8925,0.95,0.58],[1.575,0.8925,0.94,0.43],
-		[1.65,0.88,0.94,0.23],[2.12,0.85,0.93,0.21],
-		[2.28,0.82,0.89,0.22],[2.30,0.79,0.84,0.23]]
+		[-2.30,0.775,0.76,0.22],[-2.23,0.845,0.79,0.19],
+		[-1.89,0.855,0.80,0.20],[-1.77,0.875,0.81,0.26],
+		[-1.69,0.8925,0.82,0.49],[-1.59,0.8925,0.83,0.60],
+		[-1.39,0.8925,0.84,0.69],[-1.19,0.8925,0.85,0.60],
+		[-1.09,0.88,0.86,0.49],[-1.01,0.85,0.87,0.26],
+		[-0.75,0.83,0.88,0.23],[0.25,0.83,0.89,0.23],
+		[0.80,0.86,0.91,0.24],[0.895,0.88,0.92,0.26],
+		[0.975,0.8925,0.93,0.49],[1.075,0.8925,0.94,0.60],
+		[1.275,0.8925,0.94,0.69],[1.475,0.8925,0.94,0.60],
+		[1.575,0.89,0.94,0.49],[1.655,0.875,0.94,0.26],
+		[2.08,0.855,0.93,0.22],[2.24,0.83,0.91,0.22],
+		[2.30,0.79,0.84,0.26]]
 	var rings: Array = []
 	for spec in specs:
 		rings.append(ring(spec[0],spec[1],spec[2],spec[3]))
 	for i in range(rings.size()-1):
 		var r: Array = rings[i]
 		var t: Array = rings[i+1]
-		for j in range(8):
-			var k: int = (j+1)%8
+		for j in range(12):
+			var k: int = (j+1)%12
 			var mid: Vector3 = (r[j]+r[k]+t[j]+t[k])*0.25
-			var direction := Vector3(mid.x, mid.y-0.55, 0)
-			if j == 3:
+			var direction := Vector3(mid.x,mid.y-0.55,0)
+			if j >= 4 and j <= 6:
 				direction = Vector3.UP
-			if j == 7:
+			if j == 11:
 				direction = Vector3.DOWN
-			panel([r[j],r[k],t[k],t[j]],dark if j == 7 else paint,direction)
+			panel([r[j],r[k],t[k],t[j]],dark if j == 11 else paint,direction)
 	panel(rings[0],paint,Vector3.FORWARD)
 	panel(rings[-1],paint,Vector3.BACK)
 	box_at(Vector3(0,0.28,0),Vector3(1.26,0.13,3.70),dark)
@@ -147,26 +150,35 @@ func window_panel(p: Array, outward: Vector3, inset: float = 0.075) -> void:
 	panel(inner,glass,outward)
 
 func build_cabin() -> void:
-	var fl := Vector3(-0.755,0.87,-0.77)
-	var fr := Vector3(0.755,0.87,-0.77)
-	var rl := Vector3(-0.755,0.95,1.36)
-	var rr := Vector3(0.755,0.95,1.36)
-	var tl := Vector3(-0.615,1.36,-0.26)
-	var tr := Vector3(0.615,1.36,-0.26)
-	var bl := Vector3(-0.61,1.35,0.77)
-	var br := Vector3(0.61,1.35,0.77)
-	window_panel([fl,fr,tr,tl],Vector3(0,1,-1),0.055)
-	window_panel([rl,bl,br,rr],Vector3(0,1,1),0.105)
-	panel([tl,tr,br,bl],paint,Vector3.UP)
+	# Longer windshield rake, curved roof shoulders and flowing C-pillar.
+	var fl := Vector3(-0.738,0.865,-0.93)
+	var fr := Vector3(0.738,0.865,-0.93)
+	var rl := Vector3(-0.738,0.925,1.48)
+	var rr := Vector3(0.738,0.925,1.48)
+	var tl := Vector3(-0.57,1.30,-0.22)
+	var tr := Vector3(0.57,1.30,-0.22)
+	var bl := Vector3(-0.56,1.29,0.72)
+	var br := Vector3(0.56,1.29,0.72)
+	window_panel([fl,fr,tr,tl],Vector3(0,1,-1),0.045)
+	window_panel([rl,bl,br,rr],Vector3(0,1,1),0.10)
+	var roof_fl := Vector3(-0.43,1.36,-0.14)
+	var roof_fr := Vector3(0.43,1.36,-0.14)
+	var roof_bl := Vector3(-0.43,1.35,0.63)
+	var roof_br := Vector3(0.43,1.35,0.63)
+	panel([roof_fl,roof_fr,roof_br,roof_bl],paint,Vector3.UP)
+	panel([tl,tr,roof_fr,roof_fl],paint,Vector3.UP)
+	panel([bl,roof_bl,roof_br,br],paint,Vector3.UP)
+	panel([tl,roof_fl,roof_bl,bl],paint,Vector3(-1,1,0))
+	panel([tr,br,roof_br,roof_fr],paint,Vector3(1,1,0))
 	for side in [-1.0,1.0]:
 		var f: Vector3 = fl if side < 0 else fr
 		var r: Vector3 = rl if side < 0 else rr
 		var t: Vector3 = tl if side < 0 else tr
 		var b: Vector3 = bl if side < 0 else br
-		var lower_mid: Vector3 = f.lerp(r,0.60)
-		var upper_mid: Vector3 = t.lerp(b,0.72)
-		window_panel([f,lower_mid,upper_mid,t],Vector3(side,0,0),0.065)
-		window_panel([lower_mid,r,b,upper_mid],Vector3(side,0,0),0.17)
+		var lower_mid: Vector3 = f.lerp(r,0.54)
+		var upper_mid: Vector3 = t.lerp(b,0.62)
+		window_panel([f,lower_mid,upper_mid,t],Vector3(side,0,0),0.055)
+		window_panel([lower_mid,r,b,upper_mid],Vector3(side,0,0),0.15)
 
 # Flat low-poly round rear lamps, with two different diameters per side.
 func rear_disc(x: float, y: float, z: float, radius: float, thickness: float, material: Material) -> void:
@@ -203,9 +215,9 @@ func build_details() -> void:
 		box_at(Vector3(s*0.849,0.70,-0.96),Vector3(0.017,0.047,0.10),amber)
 		box_at(Vector3(s*0.84,0.24,-0.08),Vector3(0.083,0.12,1.70),paint)
 		box_at(Vector3(s*0.84,0.18,-0.08),Vector3(0.085,0.035,1.74),dark)
-		box_at(Vector3(s*0.83,0.97,-0.50),Vector3(0.25,0.11,0.18),paint)
-		box_at(Vector3(s*0.87,0.97,-0.398),Vector3(0.15,0.07,0.012),glass)
-		box_at(Vector3(s*0.847,0.79,0.40),Vector3(0.02,0.032,0.17),dark)
+		box_at(Vector3(s*0.80,0.955,-0.66),Vector3(0.25,0.11,0.18),paint)
+		box_at(Vector3(s*0.84,0.955,-0.558),Vector3(0.15,0.07,0.012),glass)
+		box_at(Vector3(s*0.837,0.77,0.34),Vector3(0.02,0.032,0.17),dark)
 		# Four iconic circular tail lights, larger outer and smaller inner.
 		for outer in [true,false]:
 			var x: float = s*(0.64 if outer else 0.38)
@@ -213,9 +225,9 @@ func build_details() -> void:
 			rear_disc(x,0.685,2.315,rad+0.013,0.035,dark)
 			rear_disc(x,0.685,2.340,rad,0.024,tail)
 			rear_disc(x,0.685,2.354,rad*0.66,0.008,mat(Color("#d93236")))
-		box_at(Vector3(s*0.59,1.04,1.84),Vector3(0.105,0.24,0.23),paint)
-		box_at(Vector3(s*0.82,1.17,1.86),Vector3(0.035,0.16,0.37),paint)
-	box_at(Vector3(0,1.18,1.86),Vector3(1.67,0.075,0.34),paint)
+		box_at(Vector3(s*0.59,1.045,1.84),Vector3(0.075,0.21,0.17),paint)
+		box_at(Vector3(s*0.82,1.15,1.86),Vector3(0.025,0.095,0.30),paint)
+	box_at(Vector3(0,1.16,1.86),Vector3(1.67,0.045,0.29),paint)
 	box_at(Vector3(0,0.40,2.314),Vector3(1.42,0.13,0.04),dark)
 	box_at(Vector3(0,0.57,2.325),Vector3(0.30,0.115,0.035),alloy)
 	box_at(Vector3(0.25,0.83,2.317),Vector3(0.07,0.035,0.013),alloy)
