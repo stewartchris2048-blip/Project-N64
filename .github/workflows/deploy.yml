@@ -1,0 +1,82 @@
+name: Project N64 v0.1.0 - Build and Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: project-n64-pages
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: '4.5.1'
+  GODOT_RELEASE: '4.5.1-stable'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache Godot and Web export templates
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.local/bin/godot
+            ~/.local/share/godot/export_templates/4.5.1.stable
+          key: godot-4.5.1-web-linux-v1
+      - name: Install Godot and templates
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="https://github.com/godotengine/godot-builds/releases/download/$GODOT_RELEASE"
+          mkdir -p "$HOME/.local/bin" "$HOME/.local/share/godot/export_templates/$GODOT_VERSION.stable"
+          curl -fL --retry 3 "$base/Godot_v${GODOT_RELEASE}_linux.x86_64.zip" -o /tmp/godot.zip
+          unzip -q /tmp/godot.zip -d /tmp/godot-bin
+          install -m 755 "/tmp/godot-bin/Godot_v${GODOT_RELEASE}_linux.x86_64" "$HOME/.local/bin/godot"
+          curl -fL --retry 3 "$base/Godot_v${GODOT_RELEASE}_export_templates.tpz" -o /tmp/templates.tpz
+          unzip -j -o /tmp/templates.tpz 'templates/web*.zip' -d "$HOME/.local/share/godot/export_templates/$GODOT_VERSION.stable"
+      - name: Import and smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$HOME/.local/bin/godot" --version
+          "$HOME/.local/bin/godot" --headless --path . --editor --import 2>&1 | tee /tmp/import.log
+          ! grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/import.log
+          "$HOME/.local/bin/godot" --headless --path . --quit-after 5 2>&1 | tee /tmp/smoke.log
+          ! grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/smoke.log
+      - name: Export Web
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/n64-web"
+          "$HOME/.local/bin/godot" --headless --path . --export-release Web "$RUNNER_TEMP/n64-web/index.html"
+          test -s "$RUNNER_TEMP/n64-web/index.html"
+          test -s "$RUNNER_TEMP/n64-web/index.wasm"
+          test -s "$RUNNER_TEMP/n64-web/index.pck"
+          touch "$RUNNER_TEMP/n64-web/.nojekyll"
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: ${{ runner.temp }}/n64-web
+          retention-days: 1
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
