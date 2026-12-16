@@ -1,0 +1,270 @@
+extends Node3D
+# Lightweight fictionalized C172-style aircraft for an arcade flight game.
+const GROUND_HEIGHT: float = 1.10
+var velocity := Vector3.ZERO
+var throttle: float = 0.0
+var pitch: float = 0.0
+var bank: float = 0.0
+var heading: float = 0.0
+var flap_index: int = 0
+var on_ground: bool = true
+var stalled: bool = false
+var brake: bool = false
+var propeller: Node3D
+var aileron_l: Node3D
+var aileron_r: Node3D
+var elevator: Node3D
+var rudder: Node3D
+var flaps: Array[Node3D] = []
+var exterior: Node3D
+var test_controls: Dictionary = {}
+
+func material(c: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.roughness = 0.8
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return m
+
+func box(parent: Node3D, pos: Vector3, size: Vector3, m: Material) -> MeshInstance3D:
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	var n := MeshInstance3D.new()
+	n.mesh = mesh
+	n.material_override = m
+	n.position = pos
+	parent.add_child(n)
+	return n
+
+func shape(parent: Node3D, points: PackedVector3Array, faces: Array, m: Material) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_material(m)
+	for face in faces:
+		for i in range(1,face.size()-1):
+			for index in [face[0],face[i],face[i+1]]:
+				st.add_vertex(points[index])
+	st.generate_normals()
+	var n := MeshInstance3D.new()
+	n.mesh = st.commit()
+	parent.add_child(n)
+
+func loft(parent: Node3D, sections: Array, m: Material) -> void:
+	var points := PackedVector3Array()
+	var faces: Array = []
+	for section in sections:
+		for i in range(8):
+			var a: float = TAU*float(i)/8.0
+			points.append(Vector3(cos(a)*float(section[1]),float(section[3])+sin(a)*float(section[2]),float(section[0])))
+	for s in range(sections.size()-1):
+		for i in range(8):
+			var j: int = (i+1)%8
+			faces.append([s*8+i,s*8+j,(s+1)*8+j,(s+1)*8+i])
+	faces.append([7,6,5,4,3,2,1,0])
+	var end: int = (sections.size()-1)*8
+	faces.append([end,end+1,end+2,end+3,end+4,end+5,end+6,end+7])
+	shape(parent,points,faces,m)
+
+func wing(parent: Node3D, side: float, root_x: float, tip_x: float, root_z: float, tip_z: float, root_chord: float, tip_chord: float, y: float, thickness: float, m: Material) -> void:
+	var pts := PackedVector3Array([
+		Vector3(root_x*side,y,root_z),Vector3(tip_x*side,y+0.05,tip_z),
+		Vector3(tip_x*side,y+0.05,tip_z+tip_chord),Vector3(root_x*side,y,root_z+root_chord),
+		Vector3(root_x*side,y+thickness,root_z+root_chord*0.32),Vector3(tip_x*side,y+thickness+0.05,tip_z+tip_chord*0.32)])
+	shape(parent,pts,[[0,1,5,4],[4,5,2,3],[0,3,2,1],[0,4,3],[1,2,5]],m)
+
+func strut(a: Vector3,b: Vector3,m: Material) -> void:
+	var n := box(exterior,(a+b)*0.5,Vector3(0.075,0.075,a.distance_to(b)),m)
+	n.look_at(to_global(b),Vector3.UP)
+
+func wheel_at(pos: Vector3, radius: float, m: Material, hub: Material) -> void:
+	for i in range(2):
+		var mesh := CylinderMesh.new()
+		mesh.top_radius = radius if i==0 else radius*0.48
+		mesh.bottom_radius = mesh.top_radius
+		mesh.height = 0.17 if i==0 else 0.18
+		mesh.radial_segments = 12
+		var n := MeshInstance3D.new()
+		n.mesh = mesh
+		n.material_override = m if i==0 else hub
+		n.rotation.z = PI/2.0
+		n.position = pos
+		exterior.add_child(n)
+
+func _ready() -> void:
+	build_model()
+	reset(false)
+
+func build_model() -> void:
+	exterior = Node3D.new()
+	add_child(exterior)
+	var cream := material(Color("#ece8da"))
+	var blue := material(Color("#397a9c"))
+	var glass := material(Color("#385c73"))
+	var dark := material(Color("#252c32"))
+	var metal := material(Color("#a5a9a6"))
+	loft(exterior,[[-2.10,0.27,0.26,0.02],[-1.70,0.43,0.39,0.04],[-0.85,0.58,0.55,0.10],[0.65,0.57,0.55,0.10],[1.3,0.40,0.38,0.04],[3.05,0.12,0.14,0.12]],cream)
+	for s in [-1.0,1.0]:
+		box(exterior,Vector3(s*0.55,0.25,-0.25),Vector3(0.035,0.45,1.30),glass)
+		box(exterior,Vector3(s*0.55,-0.14,-0.12),Vector3(0.04,0.10,1.55),blue)
+		wing(exterior,s,0.12,5.45,-0.92,-0.62,1.55,1.04,0.72,0.14,cream)
+		wing(exterior,s,5.12,5.45,-0.63,-0.62,1.10,1.04,0.74,0.15,blue)
+		strut(Vector3(s*0.46,-0.19,0.42),Vector3(s*3.20,0.77,-0.28),metal)
+		wing(exterior,s,0.05,1.70,2.03,2.30,0.78,0.52,0.19,0.08,cream)
+		var a := Node3D.new()
+		a.position = Vector3(s*3.65,0.77,0.41)
+		exterior.add_child(a)
+		box(a,Vector3(0,0,0.15),Vector3(2.45,0.09,0.30),blue)
+		if s<0.0:
+			aileron_l = a
+		else:
+			aileron_r = a
+		var flap := Node3D.new()
+		flap.position = Vector3(s*1.46,0.74,0.47)
+		exterior.add_child(flap)
+		box(flap,Vector3(0,0,0.12),Vector3(1.65,0.09,0.27),cream)
+		flaps.append(flap)
+		wheel_at(Vector3(s*0.95,-0.84,0.55),0.26,dark,metal)
+		strut(Vector3(s*0.34,-0.28,0.55),Vector3(s*0.95,-0.84,0.55),metal)
+	box(exterior,Vector3(0,0.43,-0.91),Vector3(0.87,0.35,0.06),glass).rotation.x = -0.35
+	shape(exterior,PackedVector3Array([Vector3(-0.055,0.15,1.94),Vector3(-0.055,1.30,2.64),Vector3(-0.055,1.30,3.05),Vector3(-0.055,0.15,3.13),Vector3(0.055,0.15,1.94),Vector3(0.055,1.30,2.64),Vector3(0.055,1.30,3.05),Vector3(0.055,0.15,3.13)]),[[0,1,2,3],[4,7,6,5],[1,5,6,2],[0,4,5,1],[3,2,6,7]],cream)
+	rudder = Node3D.new()
+	rudder.position = Vector3(0,0.73,3.02)
+	exterior.add_child(rudder)
+	box(rudder,Vector3(0,0,0.16),Vector3(0.10,0.95,0.32),blue)
+	elevator = Node3D.new()
+	elevator.position = Vector3(0,0.22,2.73)
+	exterior.add_child(elevator)
+	box(elevator,Vector3(0,0,0.15),Vector3(3.1,0.08,0.30),blue)
+	wheel_at(Vector3(0,-0.85,-1.50),0.25,dark,metal)
+	strut(Vector3(0,-0.25,-1.5),Vector3(0,-0.85,-1.5),metal)
+	propeller = Node3D.new()
+	propeller.position = Vector3(0,0.04,-2.16)
+	exterior.add_child(propeller)
+	box(propeller,Vector3.ZERO,Vector3(0.11,1.90,0.07),dark)
+	box(propeller,Vector3(0,0.88,0),Vector3(0.11,0.14,0.07),cream)
+	box(propeller,Vector3(0,-0.88,0),Vector3(0.11,0.14,0.07),cream)
+	var spinner := SphereMesh.new()
+	spinner.radius = 0.16
+	spinner.height = 0.32
+	spinner.radial_segments = 12
+	spinner.rings = 6
+	var nose := MeshInstance3D.new()
+	nose.mesh = spinner
+	nose.material_override = metal
+	nose.position.z = -0.10
+	propeller.add_child(nose)
+
+func reset(airborne: bool = false) -> void:
+	position = Vector3(0,GROUND_HEIGHT,-100.0)
+	velocity = Vector3.ZERO
+	pitch = 0.0
+	bank = 0.0
+	heading = 0.0
+	throttle = 0.0
+	flap_index = 0
+	on_ground = not airborne
+	stalled = false
+	if airborne:
+		position = Vector3(0,260,100)
+		velocity = Vector3(0,0,-42)
+		pitch = deg_to_rad(3.0)
+		throttle = 0.65
+	update_basis()
+
+func update_basis() -> void:
+	basis = Basis(Vector3.UP,heading)*Basis(Vector3.RIGHT,pitch)*Basis(Vector3.BACK,bank)
+
+func controls(delta: float) -> Vector3:
+	var p: float = float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W))
+	var r: float = float(Input.is_physical_key_pressed(KEY_A))-float(Input.is_physical_key_pressed(KEY_D))
+	var y: float = float(Input.is_physical_key_pressed(KEY_Q))-float(Input.is_physical_key_pressed(KEY_E))
+	var increase: float = float(Input.is_physical_key_pressed(KEY_SHIFT))-float(Input.is_physical_key_pressed(KEY_CTRL))
+	brake = Input.is_physical_key_pressed(KEY_SPACE)
+	var pads := Input.get_connected_joypads()
+	if not pads.is_empty():
+		var id: int = pads[0]
+		var x: float = Input.get_joy_axis(id,JOY_AXIS_LEFT_X)
+		var z: float = Input.get_joy_axis(id,JOY_AXIS_LEFT_Y)
+		var yaw_axis: float = Input.get_joy_axis(id,JOY_AXIS_RIGHT_X)
+		if absf(x)>0.12:
+			r = -x
+		if absf(z)>0.12:
+			p = z
+		if absf(yaw_axis)>0.12:
+			y = -yaw_axis
+		increase += maxf(0.0,Input.get_joy_axis(id,JOY_AXIS_TRIGGER_RIGHT))-maxf(0.0,Input.get_joy_axis(id,JOY_AXIS_TRIGGER_LEFT))
+		brake = brake or Input.is_joy_button_pressed(id,JOY_BUTTON_A)
+	throttle = clampf(throttle+increase*delta*0.45,0.0,1.0)
+	if not test_controls.is_empty():
+		p = float(test_controls.get("pitch",0.0))
+		r = float(test_controls.get("roll",0.0))
+		y = float(test_controls.get("yaw",0.0))
+		throttle = float(test_controls.get("throttle",throttle))
+		brake = bool(test_controls.get("brake",false))
+	return Vector3(p,r,y).clamp(Vector3(-1,-1,-1),Vector3.ONE)
+
+func speed_mps() -> float:
+	return velocity.length()
+
+func _physics_process(delta: float) -> void:
+	var input: Vector3 = controls(delta)
+	var speed: float = velocity.length()
+	var authority: float = smoothstep(8.0,30.0,speed)
+	if on_ground:
+		heading += (input.z+input.y*0.55)*delta*0.65*authority
+		pitch = clampf(pitch+input.x*delta*0.55*authority,0.0,deg_to_rad(12.0))
+		if absf(input.x)<0.01:
+			pitch = move_toward(pitch,0.0,delta*0.30)
+		bank = move_toward(bank,0.0,delta*2.0)
+	else:
+		pitch = clampf(pitch+input.x*delta*0.70*authority,-1.05,1.05)
+		bank = clampf(bank+input.y*delta*1.18*authority,-1.40,1.40)
+		heading += (sin(bank)*0.42+input.z*0.24)*authority*delta
+		if speed<24.0:
+			pitch = move_toward(pitch,-0.12,delta*0.35)
+	heading = wrapf(heading,-PI,PI)
+	update_basis()
+	var forward: Vector3 = -basis.z
+	var up: Vector3 = basis.y
+	var right: Vector3 = basis.x
+	var forward_speed: float = velocity.dot(forward)
+	var aoa: float = atan2(-velocity.dot(up),maxf(forward_speed,1.0))
+	var stall_amount: float = smoothstep(0.24,0.65,absf(aoa))
+	stalled = not on_ground and (stall_amount>0.5 or speed<23.0)
+	var flap: float = float(flap_index)*0.5
+	var lift_coefficient: float = clampf(0.32+aoa*4.5+flap*0.30,-1.1,1.65)*lerpf(1.0,0.38,stall_amount)
+	var pressure: float = 0.5*1.15*speed*speed
+	var lift_direction: Vector3 = up
+	if speed>0.1:
+		lift_direction = (up-velocity.normalized()*up.dot(velocity.normalized())).normalized()
+	var force: Vector3 = forward*(3350.0*throttle*clampf(1.0-speed/105.0,0.22,1.0))
+	force += Vector3.DOWN*1050.0*9.81
+	force += lift_direction*pressure*16.2*lift_coefficient
+	if speed>0.01:
+		force -= velocity.normalized()*pressure*16.2*(0.035+0.065*lift_coefficient*lift_coefficient+flap*0.035+stall_amount*0.10)
+		force -= right*clampf(velocity.dot(right)*520.0,-5000.0,5000.0)
+	if on_ground:
+		var ground_forward := Vector3(forward.x,0,forward.z).normalized()
+		var ground_right := Vector3(ground_forward.z,0,-ground_forward.x)
+		force -= ground_right*velocity.dot(ground_right)*2000.0
+		var rolling: float = velocity.dot(ground_forward)
+		force -= ground_forward*clampf(rolling*400.0,-(3500.0 if brake else 105.0),(3500.0 if brake else 105.0))
+	velocity += force/1050.0*delta
+	position += velocity*delta
+	if position.y<=GROUND_HEIGHT:
+		position.y = GROUND_HEIGHT
+		velocity.y = maxf(velocity.y,0.0)
+		on_ground = true
+		if velocity.length()<0.35 and throttle<0.02:
+			velocity = Vector3.ZERO
+	elif position.y>GROUND_HEIGHT+0.08:
+		on_ground = false
+	if position.length()>8500.0 or not position.is_finite():
+		reset(false)
+	aileron_l.rotation.x = -input.y*0.38
+	aileron_r.rotation.x = input.y*0.38
+	elevator.rotation.x = -input.x*0.35
+	rudder.rotation.y = input.z*0.38
+	for f in flaps:
+		f.rotation.x = -flap*0.45
+	propeller.rotation.z = fposmod(propeller.rotation.z+delta*(5.0+throttle*80.0),TAU)

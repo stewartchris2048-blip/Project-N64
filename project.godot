@@ -1,9 +1,9 @@
 config_version=5
 
 [application]
-config/name="Project N64"
-config/version="0.14.4"
-run/main_scene="res://showroom.tscn"
+config/name="Project N64: Flight Simulator"
+config/version="0.1.0"
+run/main_scene="res://flight.tscn"
 config/features=PackedStringArray("4.5", "GL Compatibility")
 
 [display]
@@ -23,5 +23,5 @@ anti_aliasing/quality/msaa_3d=0
 environment/defaults/default_clear_color=Color(0.09, 0.13, 0.18, 1)
 
 [physics]
-common/physics_ticks_per_second=120
-common/max_physics_steps_per_frame=12
+common/physics_ticks_per_second=60
+common/max_physics_steps_per_frame=8
