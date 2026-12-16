@@ -72,11 +72,13 @@ func visual_section(source: MeshInstance3D, low: float, high: float) -> MeshInst
 	result.material_override = source.material_override if source.material_override!=null else source.mesh.surface_get_material(0)
 	return result
 
-func begin(aircraft: Node3D, sources: Array[MeshInstance3D], span: float, length: float, _motion: Vector3, variant: int) -> void:
+func begin(aircraft: Node3D, sources: Array[MeshInstance3D], span: float, length: float, motion: Vector3, variant: int) -> void:
 	rng.seed = variant
 	focus = aircraft.global_position
 	effect_size = clampf(length*0.13,0.7,4.0)
 	var group_count: int = 3+posmod(variant,2)
+	# Bounded presentation velocity: generic arcade debris, not an impact model.
+	var visual_drift: Vector3 = Vector3(motion.x,0.0,motion.z).limit_length(24.0)
 	var groups: Array[Node3D] = []
 	var source_transforms: Array[Transform3D] = []
 	for i in range(group_count+4):
@@ -127,9 +129,10 @@ func begin(aircraft: Node3D, sources: Array[MeshInstance3D], span: float, length
 		bounds.position -= pivot
 		# Bounded artistic separation, independent of the flight parameters.
 		var outward: Vector3 = Vector3(pivot.x,0,pivot.z).normalized()
-		var v: Vector3 = aircraft.global_basis*outward*effect_size*1.4+Vector3(rng.randf_range(-1,1),rng.randf_range(0.8,2.0),rng.randf_range(-1,1))
+		var v: Vector3 = visual_drift*rng.randf_range(0.88,1.0)+aircraft.global_basis*outward*effect_size*0.35+Vector3(rng.randf_range(-0.35,0.35),rng.randf_range(0.2,0.8),rng.randf_range(-0.35,0.35))
 		pieces.append({"node":group,"bounds":bounds,"v":v,"spin":Vector3(rng.randf_range(-1.6,1.6),rng.randf_range(-1.0,1.0),rng.randf_range(-1.6,1.6)),"rest":false})
-		support_piece(group,bounds)
+		if piece_low(group,bounds)<floor_y:
+			support_piece(group,bounds)
 	setup_effects()
 
 func piece_low(node: Node3D, bounds: AABB) -> float:
@@ -187,14 +190,16 @@ func step(delta: float) -> void:
 			if piece_low(node,bounds)<=floor_y:
 				support_piece(node,bounds)
 				v.y = maxf(0.0,-v.y*0.20)
-				v.x *= exp(-delta*5.0)
-				v.z *= exp(-delta*5.0)
-				spin *= exp(-delta*3.5)
+				var planar := Vector3(v.x,0.0,v.z)
+				planar = planar.move_toward(Vector3.ZERO,3.0*delta)
+				v.x = planar.x
+				v.z = planar.z
+				spin *= exp(-delta*2.0)
 				if elapsed>0.35:
 					# Ease onto a stable flat resting pose instead of freezing on an edge.
 					var yaw: float = node.global_rotation.y
 					var flat := Basis(Vector3.UP,yaw)
-					node.global_basis = node.global_basis.orthonormalized().slerp(flat,1.0-exp(-delta*4.0))
+					node.global_basis = node.global_basis.orthonormalized().slerp(flat,1.0-exp(-delta*1.8))
 					support_piece(node,bounds)
 				if elapsed>2.0 and v.length()<0.25 and spin.length()<0.20:
 					node.global_basis = Basis(Vector3.UP,node.global_rotation.y)
