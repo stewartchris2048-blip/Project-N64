@@ -241,15 +241,15 @@ func panel(parent: Node, pos: Vector2, size: Vector2) -> ColorRect:
 func build_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
-	panel(layer,Vector2(12,12),Vector2(240,142))
-	label(layer,Vector2(22,17),"PROJECT N64  /  FLIGHT V0.2.1",13)
-	hud = label(layer,Vector2(22,40),"",18)
+	panel(layer,Vector2(12,12),Vector2(218,120))
+	label(layer,Vector2(22,17),"PROJECT N64  /  FLIGHT V0.2.2",12)
+	hud = label(layer,Vector2(22,36),"",15)
 	hud.add_theme_constant_override("line_spacing",1)
-	panel(layer,Vector2(440,12),Vector2(188,38))
-	status = label(layer,Vector2(450,18),"",17)
-	panel(layer,Vector2(12,426),Vector2(616,42))
-	label(layer,Vector2(20,429),"W/S pitch   A/D roll   Q/E yaw   SHIFT/CTRL power",14)
-	label(layer,Vector2(20,447),"SPACE brake   F flaps   C view   R runway   H air",14)
+	panel(layer,Vector2(482,12),Vector2(146,32))
+	status = label(layer,Vector2(492,17),"",15)
+	panel(layer,Vector2(12,306),Vector2(616,42))
+	label(layer,Vector2(20,309),"W/S pitch   A/D roll   Q/E yaw   SHIFT/CTRL power",14)
+	label(layer,Vector2(20,327),"SPACE brake   F flaps   C view   R runway   H air",14)
 
 func toggle_view() -> void:
 	cockpit_mode = not cockpit_mode

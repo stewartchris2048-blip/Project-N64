@@ -1,8 +1,8 @@
 # Project N64: Flight Simulator
 
-A fictionalized civilian flight game, built in Godot 4.5.1 with 640×480 PS2-inspired graphics. Not a real-world flight training tool.
+A fictionalized civilian flight game, built in Godot 4.5.1 with 640×360 widescreen PS2-inspired graphics. Not a real-world flight training tool.
 
-## v0.2.1
+## v0.2.2
 
 Higher-detail procedural high-wing prop plane, continuous bank rotation, angular response smoothing, textured airport and terrain, separated HUD, arcade aerodynamic forces, runway and coastal scenery, chase and cockpit cameras, game HUD, movable controls and fixed landing gear.
 
