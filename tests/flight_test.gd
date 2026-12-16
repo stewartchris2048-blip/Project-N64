@@ -1,6 +1,7 @@
 extends SceneTree
 const AIRCRAFT = preload("res://aircraft.gd")
 const AIRLINER = preload("res://airliner.gd")
+const BUSINESS_JET = preload("res://business_jet.gd")
 var failures: int = 0
 func _initialize() -> void:
 	call_deferred("run")
@@ -59,5 +60,28 @@ func run() -> void:
 	check(float(jet.get("gear_extension"))<0.05,"Jet gear retraction")
 	check(bool(jet.get("spoilers")),"Jet spoilers")
 	check(jet.position.is_finite(),"Jet flight state finite")
+	jet.queue_free()
+	await process_frame
+	var business := BUSINESS_JET.new()
+	root.add_child(business)
+	check(business.aircraft_name=="BIZJET","Third aircraft profile")
+	check(business.gear_nodes.size()==3 and business.fans.size()==2,"Business jet gear and twin engines")
+	check(business.position.is_finite(),"Business jet model spawned")
+	business.set("test_controls",{"throttle":0.5})
+	await frames(180)
+	check(float(business.call("speed_mps"))>1.0,"Business jet movement")
+	business.queue_free()
+	await process_frame
+	var world := preload("res://flight.tscn").instantiate()
+	root.add_child(world)
+	world.call("choose_aircraft",2)
+	check(int(world.get("selected_aircraft"))==2,"Third aircraft selection")
+	world.call("orbit_by",TAU+0.7,0.4)
+	check(bool(world.get("orbit_mode")),"Orbit mode active")
+	check(absf(float(world.get("orbit_azimuth")))<=PI,"Orbit wraps without angular limit")
+	world.call("start_flight")
+	check(not bool(world.get("orbit_mode")),"Launch restores chase view")
+	world.queue_free()
+	await process_frame
 	print("Flight regression failures: ",failures)
 	quit(0 if failures==0 else 1)

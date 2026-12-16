@@ -282,7 +282,7 @@ func controls(delta: float) -> Vector3:
 			r = -x
 		if absf(z)>0.12:
 			p = z
-		if absf(yaw_axis)>0.12:
+		if absf(yaw_axis)>0.12 and not Input.is_joy_button_pressed(id,JOY_BUTTON_RIGHT_STICK):
 			y = -yaw_axis
 		increase += maxf(0.0,Input.get_joy_axis(id,JOY_AXIS_TRIGGER_RIGHT))-maxf(0.0,Input.get_joy_axis(id,JOY_AXIS_TRIGGER_LEFT))
 		brake = brake or Input.is_joy_button_pressed(id,JOY_BUTTON_A)

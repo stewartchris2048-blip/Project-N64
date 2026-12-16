@@ -1,6 +1,8 @@
 extends Node3D
 const AIRCRAFT = preload("res://aircraft.gd")
 const AIRLINER = preload("res://airliner.gd")
+const BUSINESS_JET = preload("res://business_jet.gd")
+const AIRCRAFT_COUNT: int = 3
 var plane: Node3D
 var chase: Camera3D
 var cockpit: Camera3D
@@ -20,6 +22,11 @@ var choice_label: Label
 var systems_label: Label
 var controls_label: Label
 var camera_snap: bool = true
+var orbit_mode: bool = false
+var orbit_azimuth: float = 0.0
+var orbit_elevation: float = 0.25
+var orbit_drag: bool = false
+var camera_label: Label
 
 func mat(c: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -75,14 +82,21 @@ func spawn_aircraft() -> void:
 	jet_displays.clear()
 	cockpit_mode = false
 	zoom = 1.0
-	plane = AIRLINER.new() if selected_aircraft==1 else AIRCRAFT.new()
+	orbit_mode = selecting
+	orbit_azimuth = 0.0
+	orbit_elevation = 0.25
+	orbit_drag = false
+	match selected_aircraft:
+		1: plane = AIRLINER.new()
+		2: plane = BUSINESS_JET.new()
+		_: plane = AIRCRAFT.new()
 	add_child(plane)
 	build_cameras()
 	plane.set_physics_process(not selecting)
 	camera_snap = true
 
 func choose_aircraft(index: int) -> void:
-	selected_aircraft = posmod(index,2)
+	selected_aircraft = posmod(index,AIRCRAFT_COUNT)
 	spawn_aircraft()
 	update_menu()
 
@@ -92,6 +106,7 @@ func reset_flight(airborne: bool = false) -> void:
 
 func start_flight() -> void:
 	selecting = false
+	orbit_mode = false
 	menu_layer.visible = false
 	hud_layer.visible = true
 	reset_flight(false)
@@ -114,7 +129,10 @@ func update_menu() -> void:
 		audio.stop()
 	plane.position = Vector3(60,float(plane.get("ground_height")),-165)
 	plane.rotation.y = -0.55
-	choice_label.text = "737-800  /  TWIN JET" if selected_aircraft==1 else "C172  /  LIGHT PROPELLER"
+	choice_label.text = ["C172 / LIGHT PROPELLER","737-800 / TWIN JET","CITATION-STYLE / BUSINESS JET"][selected_aircraft]
+	orbit_mode = true
+	orbit_azimuth = plane.rotation.y+2.25
+	orbit_elevation = 0.25
 	hud_layer.visible = false
 	menu_layer.visible = true
 	camera_snap = true
@@ -123,24 +141,20 @@ func build_selector() -> void:
 	menu_layer = CanvasLayer.new()
 	menu_layer.layer = 5
 	add_child(menu_layer)
-	panel(menu_layer,Vector2(12,12),Vector2(230,55))
+	panel(menu_layer,Vector2(12,12),Vector2(300,55))
 	label(menu_layer,Vector2(20,16),"AIRCRAFT SELECTION",12)
 	choice_label = label(menu_layer,Vector2(20,34),"",15)
 	panel(menu_layer,Vector2(12,300),Vector2(616,48))
-	var previous := Button.new()
-	previous.text = "<  C172"
-	previous.position = Vector2(20,306)
-	previous.size = Vector2(125,34)
-	previous.pressed.connect(func(): choose_aircraft(0))
-	menu_layer.add_child(previous)
-	var next := Button.new()
-	next.text = "737-800  >"
-	next.position = Vector2(152,306)
-	next.size = Vector2(125,34)
-	next.pressed.connect(func(): choose_aircraft(1))
-	menu_layer.add_child(next)
-	label(menu_layer,Vector2(290,309),"1/2 or D-pad to choose",11)
-	label(menu_layer,Vector2(290,324),"Enter / Start to fly",11)
+	for i in range(AIRCRAFT_COUNT):
+		var choice := Button.new()
+		choice.text = ["C172","737-800","BUSINESS JET"][i]
+		choice.position = Vector2(20+float(i)*125.0,306)
+		choice.size = Vector2(119,34)
+		choice.add_theme_font_size_override("font_size",11)
+		choice.pressed.connect(choose_aircraft.bind(i))
+		menu_layer.add_child(choice)
+	label(menu_layer,Vector2(397,308),"1 / 2 / 3",10)
+	label(menu_layer,Vector2(397,323),"Drag: orbit",10)
 	var launch := Button.new()
 	launch.text = "FLY"
 	launch.position = Vector2(505,306)
@@ -330,8 +344,15 @@ func build_cameras() -> void:
 	plane.add_child(cockpit)
 	cockpit_geo = Node3D.new()
 	plane.add_child(cockpit_geo)
-	if selected_aircraft==1:
+	if selected_aircraft!=0:
 		build_jet_cockpit()
+		if selected_aircraft==2:
+			# Compact jet cabin: scale existing stylized digital panel around eye point.
+			var old_eye: Vector3 = cockpit.position
+			var new_eye := Vector3(-0.30,0.55,-5.7)
+			cockpit_geo.scale = Vector3.ONE*0.50
+			cockpit_geo.position = new_eye-old_eye*0.50
+			cockpit.position = new_eye
 		cockpit_geo.visible = false
 		return
 	var dark := mat(Color("#252a30"))
@@ -425,21 +446,23 @@ func build_hud() -> void:
 	hud_layer = CanvasLayer.new()
 	add_child(hud_layer)
 	panel(hud_layer,Vector2(8,8),Vector2(156,86))
-	label(hud_layer,Vector2(14,10),"PROJECT N64  /  V0.3.0",10)
+	label(hud_layer,Vector2(14,10),"PROJECT N64  /  V0.4.0",10)
 	hud = label(hud_layer,Vector2(14,24),"",12)
 	hud.add_theme_constant_override("line_spacing",0)
 	panel(hud_layer,Vector2(501,8),Vector2(131,41))
 	status = label(hud_layer,Vector2(507,10),"",12)
 	systems_label = label(hud_layer,Vector2(507,26),"",11)
+	camera_label = label(hud_layer,Vector2(507,49),"CHASE",10)
 	panel(hud_layer,Vector2(8,321),Vector2(624,31))
-	controls_label = label(hud_layer,Vector2(14,322),"W/S pitch  A/D roll  Q/E yaw  Shift/Ctrl power",10)
-	label(hud_layer,Vector2(14,335),"Space brake  F flaps  G gear  B spoilers  C view  +/- zoom  M aircraft",10)
+	controls_label = label(hud_layer,Vector2(14,322),"W/S pitch  A/D roll  Q/E yaw  Shift/Ctrl power  Drag/arrows: orbit",10)
+	label(hud_layer,Vector2(14,335),"Space brake  F flaps  G gear  B spoilers  C view  V orbit  +/- zoom  M aircraft",10)
 
 func adjust_zoom(amount: float) -> void:
 	zoom = clampf(zoom+amount,0.55,1.8)
 
 func toggle_view() -> void:
 	cockpit_mode = not cockpit_mode
+	orbit_mode = false
 	plane.get("exterior").visible = not cockpit_mode
 	cockpit_geo.visible = cockpit_mode
 	if cockpit_mode:
@@ -447,25 +470,60 @@ func toggle_view() -> void:
 	else:
 		chase.make_current()
 
+func enable_orbit() -> void:
+	if orbit_mode:
+		return
+	var offset: Vector3 = chase.global_position-plane.global_position
+	orbit_azimuth = atan2(offset.x,offset.z)
+	orbit_elevation = clampf(atan2(offset.y,Vector2(offset.x,offset.z).length()),-0.70,1.30)
+	orbit_mode = true
+	if cockpit_mode:
+		cockpit_mode = false
+		plane.get("exterior").visible = true
+		cockpit_geo.visible = false
+		chase.make_current()
+
+func orbit_by(horizontal: float, vertical: float) -> void:
+	enable_orbit()
+	orbit_azimuth = wrapf(orbit_azimuth+horizontal,-PI,PI)
+	orbit_elevation = clampf(orbit_elevation+vertical,-1.20,1.35)
+
+func toggle_orbit() -> void:
+	if orbit_mode and not selecting:
+		orbit_mode = false
+	else:
+		enable_orbit()
+
 func cycle_flaps() -> void:
 	plane.set("flap_index",(int(plane.get("flap_index"))+1)%3)
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed:
-		if event.button_index==MOUSE_BUTTON_WHEEL_UP:
+	if event is InputEventMouseMotion and orbit_drag:
+		orbit_by(-event.relative.x*0.009,event.relative.y*0.009)
+		get_viewport().set_input_as_handled()
+	if event is InputEventMouseButton:
+		if event.button_index==MOUSE_BUTTON_LEFT or event.button_index==MOUSE_BUTTON_RIGHT:
+			orbit_drag = event.pressed
+			if orbit_drag:
+				enable_orbit()
+			get_viewport().set_input_as_handled()
+		if event.pressed and event.button_index==MOUSE_BUTTON_WHEEL_UP:
 			adjust_zoom(-0.12)
-		elif event.button_index==MOUSE_BUTTON_WHEEL_DOWN:
+		elif event.pressed and event.button_index==MOUSE_BUTTON_WHEEL_DOWN:
 			adjust_zoom(0.12)
 	if event is InputEventKey and event.pressed and not event.echo:
 		if selecting:
 			match event.physical_keycode:
 				KEY_1: choose_aircraft(0)
 				KEY_2: choose_aircraft(1)
-				KEY_LEFT,KEY_RIGHT: choose_aircraft(1-selected_aircraft)
+				KEY_3: choose_aircraft(2)
+				KEY_LEFT: choose_aircraft(selected_aircraft-1)
+				KEY_RIGHT: choose_aircraft(selected_aircraft+1)
 				KEY_ENTER: start_flight()
 			return
 		match event.physical_keycode:
 			KEY_C: toggle_view()
+			KEY_V: toggle_orbit()
 			KEY_F: cycle_flaps()
 			KEY_G: plane.call("toggle_gear")
 			KEY_B: plane.call("toggle_spoilers")
@@ -476,21 +534,38 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_MINUS,KEY_KP_SUBTRACT: adjust_zoom(0.12)
 
 func _process(delta: float) -> void:
+	if orbit_drag and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
+		orbit_drag = false
+	if not selecting:
+		var orbit_x: float = float(Input.is_physical_key_pressed(KEY_RIGHT))-float(Input.is_physical_key_pressed(KEY_LEFT))
+		var orbit_y: float = float(Input.is_physical_key_pressed(KEY_UP))-float(Input.is_physical_key_pressed(KEY_DOWN))
+		if absf(orbit_x)+absf(orbit_y)>0.01:
+			orbit_by(orbit_x*delta*1.8,orbit_y*delta*1.5)
+	var active_pads := Input.get_connected_joypads()
+	if not active_pads.is_empty():
+		var pad: int = active_pads[0]
+		if selecting or Input.is_joy_button_pressed(pad,JOY_BUTTON_RIGHT_STICK):
+			var ox: float = Input.get_joy_axis(pad,JOY_AXIS_RIGHT_X)
+			var oy: float = Input.get_joy_axis(pad,JOY_AXIS_RIGHT_Y)
+			if absf(ox)>0.15 or absf(oy)>0.15:
+				orbit_by(-ox*delta*2.1,oy*delta*1.6)
 	var speed: float = plane.call("speed_mps")
 	var distance: float = float(plane.get("chase_distance"))*zoom
 	var height: float = float(plane.get("chase_height"))*zoom
 	var target: Vector3 = plane.global_position+plane.global_basis.z*distance+Vector3.UP*height
-	if selecting:
-		target = plane.global_position+(plane.global_basis.x*0.85-plane.global_basis.z*0.65)*distance+Vector3.UP*height
+	if orbit_mode:
+		var direction := Vector3(sin(orbit_azimuth)*cos(orbit_elevation),sin(orbit_elevation),cos(orbit_azimuth)*cos(orbit_elevation))
+		target = plane.global_position+direction*distance
 	target.y = maxf(target.y,1.6)
 	chase.global_position = target if camera_snap else chase.global_position.lerp(target,1.0-exp(-delta*4.0))
 	camera_snap = false
 	cockpit.fov = clampf(81.0*zoom,45.0,100.0)
-	var aim: Vector3 = plane.global_position if selecting else plane.global_position-plane.global_basis.z*distance*0.18
+	var aim: Vector3 = plane.global_position if orbit_mode else plane.global_position-plane.global_basis.z*distance*0.18
 	if chase.global_position.distance_to(aim)>0.1:
 		chase.look_at(aim,Vector3.UP)
 	var climb: Vector3 = plane.get("velocity")
 	hud.text = "SPD %03d KT\nALT %05d FT\nPWR %03d%%   FLAP %d\nV/S %+05d FPM" % [roundi(speed*1.94384),roundi(maxf(0.0,plane.position.y-float(plane.get("ground_height")))*3.28084),roundi(float(plane.get("throttle"))*100.0),int(plane.get("flap_index")),roundi(climb.y*196.85)]
+	camera_label.text = "COCKPIT" if cockpit_mode else ("ORBIT" if orbit_mode else "CHASE")
 	status.text = str(plane.get("aircraft_name"))+" / "+("STALL" if plane.get("stalled") else ("GND" if plane.get("on_ground") else "AIR"))
 	systems_label.text = ("GEAR "+("DN" if plane.get("gear_down") else "UP")+("  SPL" if plane.get("spoilers") else "")) if plane.get("is_jet") else "FIXED GEAR"
 	if jet_displays.size()==5:
@@ -514,7 +589,8 @@ func _process(delta: float) -> void:
 			if held and not pad_last.get(button,false):
 				if selecting:
 					match button:
-						JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_RIGHT: choose_aircraft(1-selected_aircraft)
+						JOY_BUTTON_DPAD_LEFT: choose_aircraft(selected_aircraft-1)
+						JOY_BUTTON_DPAD_RIGHT: choose_aircraft(selected_aircraft+1)
 						JOY_BUTTON_START: start_flight()
 				else:
 					match button:
