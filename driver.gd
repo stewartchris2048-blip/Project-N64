@@ -135,7 +135,7 @@ func _physics_process(delta: float) -> void:
 	var up: Vector3 = global_basis.y.normalized()
 	var forward: Vector3 = -global_basis.z.normalized()
 	var speed: float = linear_velocity.length()
-	var max_steer: float = lerpf(0.80,0.13,clampf(speed/25.0,0.0,1.0)) if drift_mode else lerpf(0.55,0.12,clampf(speed/40.0,0.0,1.0))
+	var max_steer: float = lerpf(0.80,0.13,clampf(speed/25.0,0.0,1.0)) if drift_mode else lerpf(0.48,0.095,clampf(speed/35.0,0.0,1.0))
 	var drive: float = minf(7600.0 if drift_mode else 9500.0,(230000.0 if drift_mode else 210000.0)/maxf(speed,5.0))*smooth_throttle
 	var space := get_world_3d().direct_space_state
 	grounded = 0
@@ -160,25 +160,25 @@ func _physics_process(delta: float) -> void:
 				var bump: float = maxf(raw_comp-BUMP_TRAVEL,0.0)
 				var arm: Vector3 = point-global_position
 				var contact_velocity: Vector3 = linear_velocity+angular_velocity.cross(arm-global_basis*center_of_mass)
-				var spring_force: float = clampf(SPRING*comp-DAMPER*contact_velocity.dot(up)+bump*180000.0+maxf(0.0,-contact_velocity.dot(up))*clampf(bump/0.04,0.0,1.0)*5000.0,0.0,42000.0)
+				var spring_force: float = clampf((SPRING if drift_mode else 34000.0)*comp-(DAMPER if drift_mode else 4200.0)*contact_velocity.dot(up)+bump*180000.0+maxf(0.0,-contact_velocity.dot(up))*clampf(bump/0.04,0.0,1.0)*5000.0,0.0,42000.0)
 				apply_force(normal*spring_force,origin-global_position)
 				var tire_forward: Vector3 = forward.rotated(up,steer*max_steer if i<2 else 0.0)
 				tire_forward = (tire_forward-normal*tire_forward.dot(normal)).normalized()
 				var tire_right: Vector3 = tire_forward.cross(normal).normalized()
 				var longitudinal: float = contact_velocity.dot(tire_forward)
 				var lateral: float = contact_velocity.dot(tire_right)
-				var grip: float = (1.18 if i<2 else 1.26) if drift_mode else 1.15
+				var grip: float = (1.18 if i<2 else 1.26) if drift_mode else (1.42 if i<2 else 1.46)
 				var collider: Object = hit["collider"]
 				if collider != null and collider.has_meta("grass") and not get_parent().call("on_asphalt",point):
 					grip = 0.48
 				# Load sensitivity and combined slip; integrate wheel inertia in substeps.
 				var capacity: float = grip*spring_force*clampf(pow(maxf(spring_force,100.0)/3700.0,-0.10),0.8,1.2)
-				var drive_share: float = (0.0 if i<2 else 0.5) if drift_mode else (0.22 if i<2 else 0.28)
+				var drive_share: float = (0.0 if i<2 else 0.5) if drift_mode else (0.24 if i<2 else 0.26)
 				var torque: float = drive*drive_share*RADIUS
 				# Mild traction assistance prevents abrupt power oversteer during normal driving.
-				if drift_mode and i>=2 and not handbrake:
+				if (not drift_mode or i>=2) and not handbrake:
 					var excess: float = maxf(0.0,omega[i]*RADIUS-longitudinal-1.5)
-					torque *= clampf(1.0-excess/9.0,0.40,1.0)
+					torque *= clampf(1.0-excess/(9.0 if drift_mode else 4.0),0.40 if drift_mode else 0.20,1.0)
 				if brake>0.01 and speed<0.8 and throttle<0.01:
 					torque -= 450.0*brake
 				var total_force := Vector2.ZERO
@@ -191,7 +191,7 @@ func _physics_process(delta: float) -> void:
 					var angle: float = atan2(lateral,maxf(absf(longitudinal),2.5))
 					# Saturate each slip component before combining them, so wheelspin
 					# cannot overwhelm lateral friction at extreme sideslip.
-					var demand := Vector2(tanh(slip*8.0),-tanh(angle*5.0))
+					var demand := Vector2(tanh(slip*8.0),-tanh(angle*(5.0 if drift_mode else 9.0)))
 					var tire := demand.limit_length(1.0)*capacity
 					var slide_ratio: float = smoothstep(0.20,0.85,absf(angle))
 					var sliding := Vector2(0.0,-signf(lateral)*minf(absf(lateral)/2.0,1.0)*capacity*0.88)
@@ -219,7 +219,7 @@ func _physics_process(delta: float) -> void:
 		apply_central_force(-up*minf(speed*speed*0.34,1900.0))
 		# Anti-roll bars oppose left/right compression difference, without faking chassis rotation.
 		for axle in [0,2]:
-			var anti: float = clampf((compression[axle]-compression[axle+1])*3500.0,-1000.0,1000.0)
+			var anti: float = clampf((compression[axle]-compression[axle+1])*(3500.0 if drift_mode else 5200.0),-1000.0,1000.0)
 			apply_force(up*anti,global_basis*OFFSETS[axle])
 			apply_force(-up*anti,global_basis*OFFSETS[axle+1])
 	if global_position.y < -8.0:

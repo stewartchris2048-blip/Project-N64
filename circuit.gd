@@ -329,7 +329,7 @@ func label(parent: Node, pos: Vector2, text_value: String, font: int) -> Label:
 func build_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
-	label(layer,Vector2(7,4),"RWD DRIFT / V0.11.3" if car.get("drift_mode") else "COASTAL CIRCUIT / V0.11.3",10)
+	label(layer,Vector2(7,4),"RWD DRIFT / V0.11.4" if car.get("drift_mode") else "COASTAL CIRCUIT / V0.11.4",10)
 	lap_label = label(layer,Vector2(7,17),"LAP 1",11)
 	mode_label = label(layer,Vector2(242,4),"CHASE",10)
 	speed_label = label(layer,Vector2(224,197),"000 MPH",20)
