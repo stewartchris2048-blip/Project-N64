@@ -7,6 +7,8 @@ var pitch: float = 0.0
 var bank: float = 0.0
 var roll_rate: float = 0.0
 var pitch_rate: float = 0.0
+var yaw_rate: float = 0.0
+var total_pitch: float = 0.0
 var total_roll: float = 0.0
 var heading: float = 0.0
 var flap_index: int = 0
@@ -185,7 +187,8 @@ func solve_ground(was_grounded: bool, delta: float) -> void:
 			if not disabled:
 				# Gentle contacts recover to a supported attitude, not a snap through the floor.
 				bank = move_toward(bank,0.0,delta*1.8)
-				pitch = clampf(pitch,-0.08,0.20)
+				# Maintain the selected takeoff attitude while supported.
+				pitch = clampf(pitch,-0.08,deg_to_rad(12.0))
 				update_basis()
 				correct_ground_penetration()
 	else:
@@ -427,6 +430,8 @@ func reset(airborne: bool = false) -> void:
 	bank = 0.0
 	roll_rate = 0.0
 	pitch_rate = 0.0
+	yaw_rate = 0.0
+	total_pitch = 0.0
 	total_roll = 0.0
 	heading = 0.0
 	throttle = 0.0
@@ -452,6 +457,28 @@ func reset(airborne: bool = false) -> void:
 
 func update_basis() -> void:
 	basis = Basis(Vector3.UP,heading)*Basis(Vector3.RIGHT,pitch)*Basis(Vector3.BACK,bank)
+
+# Game-only orientation integrator. Local axes remain valid through vertical and inverted poses.
+func read_attitude() -> void:
+	var front: Vector3 = -basis.z
+	pitch = asin(clampf(front.y,-1.0,1.0))
+	bank = atan2(basis.x.y,basis.y.y)
+	if Vector2(front.x,front.z).length()>0.001:
+		heading = atan2(basis.z.x,basis.z.z)
+
+func rotate_flight(input: Vector3, authority: float, delta: float) -> void:
+	var response: float = 1.0-exp(-delta*4.0)
+	roll_rate = lerpf(roll_rate,input.y*game_roll*authority,response)
+	pitch_rate = lerpf(pitch_rate,input.x*game_pitch*authority,response)
+	# Rudder is a modest local-axis input, not a direct turn of the travel vector.
+	yaw_rate = lerpf(yaw_rate,input.z*0.12*authority,response)
+	var local_rate := Vector3(pitch_rate,yaw_rate,roll_rate)
+	var amount: float = local_rate.length()*delta
+	if amount>0.000001:
+		basis = (basis*Basis(local_rate.normalized(),amount)).orthonormalized()
+	total_roll += roll_rate*delta
+	total_pitch += pitch_rate*delta
+	read_attitude()
 
 func controls(delta: float) -> Vector3:
 	var p: float = float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W))
@@ -500,32 +527,26 @@ func _physics_process(delta: float) -> void:
 		engine_audio.pitch_scale = lerpf(0.70,1.55,engine_level)
 		engine_audio.volume_db = lerpf(-34.0,-17.0,engine_level)
 	if on_ground:
-		heading += (input.z+input.y*0.55)*delta*0.65*smoothstep(0.5,12.0,speed)
+		# Ground steering is gradual and fades as speed increases.
+		var steering_strength: float = smoothstep(0.25,6.0,speed)*lerpf(0.42,0.08,smoothstep(8.0,40.0,speed))
+		yaw_rate = lerpf(yaw_rate,input.z*steering_strength,1.0-exp(-delta*4.0))
+		heading = wrapf(heading+yaw_rate*delta,-PI,PI)
 		pitch = clampf(pitch+input.x*delta*0.55*authority,0.0,deg_to_rad(12.0))
 		if absf(input.x)<0.01:
 			pitch = move_toward(pitch,0.0,delta*0.30)
 		bank = move_toward(bank,0.0,delta*2.0)
 		roll_rate = 0.0
 		pitch_rate = 0.0
+		update_basis()
 	else:
-		# Smooth angular response, with unlimited bank rotation.
-		roll_rate = lerpf(roll_rate,input.y*game_roll*authority,1.0-exp(-delta*5.0))
-		pitch_rate = lerpf(pitch_rate,input.x*game_pitch*authority,1.0-exp(-delta*6.0))
-		var roll_step: float = roll_rate*delta
-		total_roll += roll_step
-		bank = wrapf(bank+roll_step,-PI,PI)
-		pitch = clampf(pitch+pitch_rate*delta*cos(bank),-1.05,1.05)
-		heading += (sin(bank)*0.42+input.z*0.24+sin(bank)*pitch_rate)*authority*delta
-		if speed<game_control_speed*0.8 and absf(bank)<1.2:
-			pitch = move_toward(pitch,-0.12,delta*0.35)
-	heading = wrapf(heading,-PI,PI)
-	update_basis()
+		rotate_flight(input,authority,delta)
 	var forward: Vector3 = -basis.z
 	var up: Vector3 = basis.y
 	var right: Vector3 = basis.x
 	var forward_speed: float = velocity.dot(forward)
 	var aoa: float = atan2(-velocity.dot(up),maxf(forward_speed,1.0))
-	var stall_amount: float = smoothstep(0.24,0.65,absf(aoa))
+	var backward_flow: float = 1.0-smoothstep(0.0,5.0,forward_speed)
+	var stall_amount: float = maxf(smoothstep(0.24,0.65,absf(aoa)),backward_flow)
 	stalled = not on_ground and (stall_amount>0.5 or speed<game_control_speed*0.76)
 	var flap: float = float(flap_index)*0.5
 	var lift_coefficient: float = clampf(0.32+aoa*4.5+flap*0.30,-1.1,1.65)*lerpf(1.0,0.38,stall_amount)
@@ -540,11 +561,11 @@ func _physics_process(delta: float) -> void:
 	force += lift_direction*pressure*game_wing*lift_coefficient*lift_scale
 	if speed>0.01:
 		force -= velocity.normalized()*pressure*game_wing*game_drag_scale*(0.035+0.065*lift_coefficient*lift_coefficient+flap*0.035+stall_amount*0.10+(0.045*gear_extension if is_jet else 0.0)+(0.12 if spoilers else 0.0))
-		force -= right*clampf(velocity.dot(right)*game_mass*0.495,-game_mass*4.76,game_mass*4.76)
+		force -= right*clampf(velocity.dot(right)*game_mass*0.32,-game_mass*2.5,game_mass*2.5)
 	if on_ground:
 		var ground_forward := Vector3(forward.x,0,forward.z).normalized()
 		var ground_right := ground_forward.cross(Vector3.UP)
-		force -= ground_right*velocity.dot(ground_right)*game_mass*1.90
+		force -= ground_right*clampf(velocity.dot(ground_right)*game_mass*1.90,-game_mass*4.0,game_mass*4.0)
 		var rolling: float = velocity.dot(ground_forward)
 		force -= ground_forward*clampf(rolling*game_mass*0.38,-(ground_braking if brake else ground_roll),(ground_braking if brake else ground_roll))
 	velocity += force/game_mass*delta

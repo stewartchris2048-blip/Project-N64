@@ -37,6 +37,21 @@ func run() -> void:
 	await frames(450)
 	check(absf(float(plane.get("total_roll")))>TAU,"Unlimited roll completes full rotation")
 	check(plane.position.is_finite(),"Finite state during full roll")
+	# Orientation-only checks avoid assuming any particular flight trajectory.
+	plane.set_physics_process(false)
+	for direction in [-1.0,1.0]:
+		plane.call("reset",true)
+		for frame in range(900):
+			plane.call("rotate_flight",Vector3(direction,0,0),1.0,1.0/60.0)
+		check(absf(float(plane.get("total_pitch")))>TAU,"Full local pitch rotation")
+		check(plane.basis.is_finite(),"Finite orientation through vertical")
+		check(absf(plane.basis.determinant()-1.0)<0.001,"Rotation basis remains orthonormal")
+	plane.call("reset",true)
+	var before: Vector3 = plane.get("velocity")
+	for frame in range(60):
+		plane.call("rotate_flight",Vector3(0,0,1),1.0,1.0/60.0)
+	check((plane.get("velocity") as Vector3).is_equal_approx(before),"Yaw does not directly rotate velocity")
+	check(absf(float(plane.get("heading")))<0.20,"Bounded game rudder response")
 	plane.call("reset",false)
 	check(bool(plane.get("on_ground")),"Runway reset")
 	plane.queue_free()
@@ -74,7 +89,7 @@ func run() -> void:
 	await process_frame
 	var world := preload("res://flight.tscn").instantiate()
 	root.add_child(world)
-	for index in range(8):
+	for index in range(9):
 		world.call("choose_aircraft",index)
 		var selected: Node3D = world.get("plane")
 		check(is_instance_valid(selected) and selected.get("contact_meshes").size()>0,"Aircraft selection model "+str(index))

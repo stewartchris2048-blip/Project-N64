@@ -4,8 +4,8 @@ const AIRLINER = preload("res://airliner.gd")
 const BUSINESS_JET = preload("res://business_jet.gd")
 const EXTRA = preload("res://extra_aircraft.gd")
 const REGION = preload("res://region_world.gd")
-const AIRCRAFT_COUNT: int = 8
-const AIRCRAFT_NAMES: Array[String] = ["C172","737-800","BUSINESS JET","TWIN PROP","REGIONAL","JUMBO","FALCON-X","DELTA-X"]
+const AIRCRAFT_COUNT: int = 9
+const AIRCRAFT_NAMES: Array[String] = ["C172","737-800","BUSINESS JET","TWIN PROP","REGIONAL","JUMBO","FALCON-X","DELTA-X","AURORA-X"]
 var plane: Node3D
 var chase: Camera3D
 var cockpit: Camera3D
@@ -162,13 +162,13 @@ func build_selector() -> void:
 	for i in range(AIRCRAFT_COUNT):
 		var choice := Button.new()
 		choice.text = AIRCRAFT_NAMES[i]
-		choice.position = Vector2(20+float(i%4)*118.0,274+float(i/4)*34.0)
-		choice.size = Vector2(112,30)
-		choice.add_theme_font_size_override("font_size",11)
+		choice.position = Vector2(20+float(i%5)*94.0,274+float(i/5)*34.0)
+		choice.size = Vector2(90,30)
+		choice.add_theme_font_size_override("font_size",10)
 		choice.pressed.connect(choose_aircraft.bind(i))
 		menu_layer.add_child(choice)
-	label(menu_layer,Vector2(497,275),"1-8 / D-pad",10)
-	label(menu_layer,Vector2(497,288),"F2: graphics",10)
+	label(menu_layer,Vector2(497,275),"1-9 / D-pad",10)
+	label(menu_layer,Vector2(497,288),"K: graphics",10)
 	var launch := Button.new()
 	launch.text = "FLY"
 	launch.position = Vector2(497,308)
@@ -379,6 +379,9 @@ func build_cameras() -> void:
 			# Compact jet cabin: scale existing stylized digital panel around eye point.
 			var old_eye: Vector3 = cockpit.position
 			var new_eye := Vector3(-0.30,0.55,-5.7)
+			if selected_aircraft>=3:
+				var model_scale: float = plane.get("exterior").scale.x
+				new_eye = Vector3(0.0 if selected_aircraft>=6 else -0.28,0.60,-5.0)*model_scale
 			cockpit_geo.scale = Vector3.ONE*0.50
 			cockpit_geo.position = new_eye-old_eye*0.50
 			cockpit.position = new_eye
@@ -476,7 +479,7 @@ func build_hud() -> void:
 	hud_layer.scale = Vector2(2,2)
 	add_child(hud_layer)
 	panel(hud_layer,Vector2(8,8),Vector2(156,86))
-	label(hud_layer,Vector2(14,10),"PROJECT N64  /  V0.8.0",10)
+	label(hud_layer,Vector2(14,10),"PROJECT N64  /  V0.9.0",10)
 	hud = label(hud_layer,Vector2(14,24),"",12)
 	hud.add_theme_constant_override("line_spacing",0)
 	panel(hud_layer,Vector2(491,8),Vector2(141,73))
@@ -485,7 +488,7 @@ func build_hud() -> void:
 	camera_label = label(hud_layer,Vector2(497,43),"CHASE",10)
 	damage_label = label(hud_layer,Vector2(497,58),"",10)
 	panel(hud_layer,Vector2(8,321),Vector2(624,31))
-	controls_label = label(hud_layer,Vector2(14,322),"W/S pitch  A/D roll  Q/E yaw  Shift/Ctrl power  Drag/arrows: orbit  F2 graphics",10)
+	controls_label = label(hud_layer,Vector2(14,322),"W/S pitch  A/D roll  Q/E yaw  Shift/Ctrl power  Drag/arrows: orbit  K graphics",10)
 	label(hud_layer,Vector2(14,335),"Space brake  F flaps  G gear  B spoilers  C view  V orbit  +/- zoom  M aircraft",10)
 
 func toggle_graphics() -> void:
@@ -554,7 +557,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.pressed and event.button_index==MOUSE_BUTTON_WHEEL_DOWN:
 			adjust_zoom(0.12)
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.physical_keycode==KEY_F2:
+		if event.physical_keycode==KEY_K:
 			toggle_graphics()
 			return
 		if selecting:
@@ -567,6 +570,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				KEY_6: choose_aircraft(5)
 				KEY_7: choose_aircraft(6)
 				KEY_8: choose_aircraft(7)
+				KEY_9: choose_aircraft(8)
 				KEY_LEFT: choose_aircraft(selected_aircraft-1)
 				KEY_RIGHT: choose_aircraft(selected_aircraft+1)
 				KEY_ENTER: start_flight()
@@ -614,7 +618,9 @@ func _process(delta: float) -> void:
 	cockpit.fov = clampf(81.0*zoom,45.0,100.0)
 	var aim: Vector3 = plane.global_position if orbit_mode else plane.global_position-plane.global_basis.z*distance*0.18
 	if chase.global_position.distance_to(aim)>0.1:
-		chase.look_at(aim,Vector3.UP)
+		var look_direction: Vector3 = (aim-chase.global_position).normalized()
+		var camera_up: Vector3 = Vector3.FORWARD if absf(look_direction.dot(Vector3.UP))>0.995 else Vector3.UP
+		chase.look_at(aim,camera_up)
 	var climb: Vector3 = plane.get("velocity")
 	hud.text = "SPD %03d KT\nALT %05d FT\nPWR %03d%%   FLAP %d\nV/S %+05d FPM" % [roundi(speed*1.94384),roundi(maxf(0.0,float(plane.get("last_clearance")))*3.28084),roundi(float(plane.get("throttle"))*100.0),int(plane.get("flap_index")),roundi(climb.y*196.85)]
 	camera_label.text = "COCKPIT" if cockpit_mode else ("ORBIT" if orbit_mode else "CHASE")

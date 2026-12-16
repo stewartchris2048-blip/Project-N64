@@ -19,6 +19,19 @@ func oval(parent: Node3D, pos: Vector3, scale_value: Vector3, m: Material) -> Me
 	parent.add_child(n)
 	return n
 
+# Sample the fuselage cross section to seat decals and glazing against the skin.
+func skin_x(sections: Array, z: float, y: float) -> float:
+	for i in range(sections.size()-1):
+		var a: Array = sections[i]
+		var b: Array = sections[i+1]
+		if z>=float(a[0]) and z<=float(b[0]):
+			var t: float = inverse_lerp(float(a[0]),float(b[0]),z)
+			var rx: float = lerpf(float(a[1]),float(b[1]),t)
+			var ry: float = lerpf(float(a[2]),float(b[2]),t)
+			var cy: float = lerpf(float(a[3]),float(b[3]),t)
+			return rx*sqrt(maxf(0.0,1.0-pow((y-cy)/maxf(ry,0.01),2.0)))
+	return 0.0
+
 func finish_surface(m: StandardMaterial3D, metalness: float, rough: float) -> void:
 	m.metallic = metalness
 	m.roughness = rough
@@ -50,20 +63,20 @@ func detail_label(parent: Node3D, pos: Vector3, text_value: String, s: float, co
 
 func _ready() -> void:
 	super._ready()
-	aircraft_name = ["TWIN PROP","REGIONAL","JUMBO","FALCON-X","DELTA-X"][variant]
-	var sizes: Array[float] = [1.0,1.35,2.15,0.83,1.30]
+	aircraft_name = ["TWIN PROP","REGIONAL","JUMBO","FALCON-X","DELTA-X","AURORA-X"][variant]
+	var sizes: Array[float] = [1.0,1.35,2.15,0.83,1.30,1.05]
 	var size_factor: float = sizes[variant]
 	ground_height = 2.0*size_factor
 	chase_distance = 27.0*size_factor
 	chase_height = 6.5*size_factor
-	game_mass = [6500.0,12500.0,38000.0,5500.0,11000.0][variant]
-	game_wing = [27.0,37.0,95.0,28.0,46.0][variant]
-	game_thrust = [23000.0,60000.0,165000.0,85000.0,165000.0][variant]
-	game_speed_scale = [140.0,200.0,220.0,480.0,560.0][variant]
-	game_control_speed = [38.0,48.0,65.0,50.0,55.0][variant]
-	game_roll = [0.90,0.75,0.42,1.95,1.20][variant]
-	game_pitch = [0.55,0.45,0.25,0.85,0.60][variant]
-	game_drag_scale = [1.0,0.9,1.0,0.20,0.18][variant]
+	game_mass = [6500.0,12500.0,38000.0,5500.0,11000.0,5500.0][variant]
+	game_wing = [27.0,37.0,95.0,28.0,46.0,28.0][variant]
+	game_thrust = [23000.0,60000.0,165000.0,85000.0,165000.0,85000.0][variant]
+	game_speed_scale = [140.0,200.0,220.0,480.0,560.0,480.0][variant]
+	game_control_speed = [38.0,48.0,65.0,50.0,55.0,50.0][variant]
+	game_roll = [0.90,0.75,0.42,1.95,1.20,1.95][variant]
+	game_pitch = [0.55,0.45,0.25,0.85,0.60,0.85][variant]
+	game_drag_scale = [1.0,0.9,1.0,0.20,0.18,0.20][variant]
 	ground_roll = game_mass*0.08
 	ground_braking = game_mass*3.2
 	reset(false)
@@ -71,12 +84,13 @@ func _ready() -> void:
 func build_model() -> void:
 	exterior = Node3D.new()
 	add_child(exterior)
-	var sizes: Array[float] = [1.0,1.35,2.15,0.83,1.30]
+	var sizes: Array[float] = [1.0,1.35,2.15,0.83,1.30,1.05]
 	var size_factor: float = sizes[variant]
 	exterior.scale = Vector3.ONE*size_factor
 	var jet_style: bool = variant>=3
 	var delta_style: bool = variant==4
-	var paint := material(Color("#515c68") if jet_style else Color("#e8e7df"))
+	var aurora_style: bool = variant==5
+	var paint := material(Color("#77818c") if aurora_style else (Color("#515c68") if jet_style else Color("#e8e7df")))
 	var accent := material(Color("#343a45") if jet_style else Color(["#9b393b","#285d8d","#285c67"][mini(variant,2)]))
 	var metal := material(Color("#9da5ad"))
 	var glass := material(Color("#273c4b"))
@@ -94,6 +108,10 @@ func build_model() -> void:
 	if delta_style:
 		sections = [[-8.5,0.03,0.025,0.0],[-7.0,0.40,0.20,0.02],[-5.0,1.05,0.33,0.04],[-2.0,1.80,0.50,0.0],[2.6,2.25,0.50,0.0],[5.4,1.60,0.32,0.0],[7.1,0.70,0.15,0.0]]
 	loft(exterior,sections,paint)
+	if aurora_style:
+		# Decorative, blended fairings for an original cinematic jet silhouette.
+		for side in [-1.0,1.0]:
+			oval(exterior,Vector3(side*0.62,-0.13,2.6),Vector3(0.62,0.42,3.15),paint)
 	if variant==2:
 		# Raised upper deck is a distinct visual silhouette.
 		loft(exterior,[[-7.1,0.24,0.12,0.77],[-6.3,0.64,0.48,0.85],[-5.5,0.83,0.67,0.83],[-3.1,0.82,0.65,0.82],[-1.8,0.60,0.35,0.78],[-0.7,0.22,0.10,0.74]],paint)
@@ -101,22 +119,22 @@ func build_model() -> void:
 		oval(exterior,Vector3(0,0.60 if not delta_style else 0.43,-4.5),Vector3(0.57,0.40,1.32),glass)
 		oval(exterior,Vector3(0,0.35,-3.15),Vector3(0.61,0.30,0.88),paint)
 	var wing_y: float = 0.65 if variant==0 else -0.38
-	var span: float = 8.8 if delta_style else (6.8 if jet_style else 8.0)
+	var span: float = 8.8 if delta_style else (7.3 if aurora_style else (6.8 if jet_style else 8.0))
 	for s in [-1.0,1.0]:
 		if not jet_style:
 			for i in range(16 if variant==2 else 13):
-				var z: float = -4.15+float(i)*0.54
-				oval(exterior,Vector3(s*0.974,0.28,z),Vector3(0.035,0.145,0.118),glass)
+				var z: float = -4.15+float(i)*0.50
+				oval(exterior,Vector3(s*skin_x(sections,z,0.28),0.28,z),Vector3(0.08,0.145,0.118),glass)
 			if variant==2:
 				for i in range(5):
-					oval(exterior,Vector3(s*0.75,1.04,-5.35+float(i)*0.58),Vector3(0.035,0.10,0.12),glass)
+					oval(exterior,Vector3(s*0.67,1.04,-5.1+float(i)*0.48),Vector3(0.13,0.10,0.12),glass)
 			for z in [-4.65,4.35]:
-				var door := box(exterior,Vector3(s*0.981,-0.04,z),Vector3(0.024,0.78,0.36),metal)
+				var door := box(exterior,Vector3(s*skin_x(sections,z,-0.04),-0.04,z),Vector3(0.14,0.70,0.36),metal)
 				box(door,Vector3(s*0.018,0.08,0.09),Vector3(0.025,0.035,0.11),rubber)
-			box(exterior,Vector3(s*0.95,-0.31,0.0),Vector3(0.04,0.11,8.5),accent)
+			box(exterior,Vector3(s*(skin_x(sections,0.0,-0.31)-0.035),-0.31,0.0),Vector3(0.10,0.10,7.0),accent)
 			detail_label(exterior,Vector3(s*1.018,0.55,-1.6),["NORTH AIR","REGIONAL","WORLD AIR"][variant],s,Color("#263d50"))
 		if not jet_style:
-			var wind := oval(exterior,Vector3(s*0.44,0.48,-6.5),Vector3(0.36,0.24,0.09),glass)
+			var wind := oval(exterior,Vector3(s*skin_x(sections,-6.4,0.48),0.48,-6.4),Vector3(0.19,0.24,0.31),glass)
 			wind.rotation.y = -s*0.55
 		if delta_style:
 			wing(exterior,s,0.15,span,-6.9,4.2,13.4,1.65,wing_y,0.23,paint)
@@ -132,23 +150,25 @@ func build_model() -> void:
 			winglet.rotation.z = -s*0.16
 		if jet_style and not delta_style:
 			# Decorative twin fins, no real aircraft performance geometry.
-			var fin := box(exterior,Vector3(s*1.12,0.94,6.15),Vector3(0.12,1.35,1.26),accent)
+			var fin := box(exterior,Vector3(s*0.66,0.72,5.85),Vector3(0.16,1.55,1.40),accent)
 			fin.rotation.z = -s*0.28
 		var a := Node3D.new()
-		a.position = Vector3(s*span*0.72,wing_y+0.05,4.1 if delta_style else 2.0)
+		var a_z: float = 5.50 if delta_style else (3.76 if jet_style else 1.65)
+		a.position = Vector3(s*span*0.72,wing_y+0.03,a_z)
 		exterior.add_child(a)
-		box(a,Vector3(0,0,0.21),Vector3(span*0.30,0.08,0.40),accent)
+		var surface := box(a,Vector3(0,0,0.04),Vector3(span*0.30,0.10,0.58),accent)
+		surface.rotation.y = -s*(0.12 if delta_style else 0.22)
 		if s<0.0:
 			aileron_l = a
 		else:
 			aileron_r = a
 		var flap := Node3D.new()
-		flap.position = Vector3(s*2.1,wing_y,4.2 if delta_style else 1.25)
+		flap.position = Vector3(s*2.1,wing_y,6.10 if delta_style else (4.02 if jet_style else 1.42))
 		exterior.add_child(flap)
 		box(flap,Vector3(0,0,0.25),Vector3(2.5,0.08,0.50),paint)
 		flaps.append(flap)
 		var spoiler := Node3D.new()
-		spoiler.position = Vector3(s*2.3,wing_y+0.20,0.4)
+		spoiler.position = Vector3(s*2.3,wing_y+0.12,0.4)
 		exterior.add_child(spoiler)
 		box(spoiler,Vector3(0,0,0.20),Vector3(1.4,0.07,0.42),accent)
 		spoiler_nodes.append(spoiler)
@@ -184,15 +204,15 @@ func build_model() -> void:
 			cylinder_at(exterior,Vector3(s*0.36,0.0,7.7),0.28,0.3,rubber)
 		gear_leg(Vector3(s*1.65,-0.22,0.8),false,rubber,metal)
 		gear_nodes[gear_nodes.size()-1].scale = Vector3.ONE*0.78
-		box(exterior,Vector3(s*span,wing_y+0.12,2.0 if delta_style else 1.5),Vector3(0.13,0.12,0.20),material(Color("#c64840") if s<0.0 else Color("#49ae72")))
+		box(exterior,Vector3(s*span,wing_y+0.06,4.6 if delta_style else (1.85 if jet_style else 1.55)),Vector3(0.13,0.12,0.20),material(Color("#c64840") if s<0.0 else Color("#49ae72")))
 	rudder = Node3D.new()
-	rudder.position = Vector3(0,0.8,6.7)
+	rudder.position = Vector3(0,0.20,6.5)
 	exterior.add_child(rudder)
 	if not delta_style and not jet_style:
 		shape(rudder,PackedVector3Array([Vector3(-0.08,0,-1.8),Vector3(-0.08,2.2,0.1),Vector3(-0.08,2.2,0.8),Vector3(-0.08,0,1.1),Vector3(0.08,0,-1.8),Vector3(0.08,2.2,0.1),Vector3(0.08,2.2,0.8),Vector3(0.08,0,1.1)]),[[0,1,2,3],[4,7,6,5],[0,4,5,1],[1,5,6,2],[3,2,6,7]],accent)
 	elevator = Node3D.new()
 	elevator.position = Vector3(0,wing_y if delta_style else (2.38 if variant==0 else 0.39),5.6 if delta_style else 7.1)
 	exterior.add_child(elevator)
-	box(elevator,Vector3(0,0,0.2),Vector3(5.0,0.08,0.40),accent)
+	box(elevator,Vector3(0,0,0.05),Vector3(4.2 if not delta_style else 3.0,0.12,0.46),accent)
 	gear_leg(Vector3(0,-0.23,-5.7),true,rubber,metal)
 	gear_nodes[gear_nodes.size()-1].scale = Vector3.ONE*0.83
