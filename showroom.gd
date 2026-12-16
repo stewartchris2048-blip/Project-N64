@@ -1,0 +1,174 @@
+extends Node3D
+
+var car: Node3D
+var camera: Camera3D
+var angle: float = -0.68
+var pitch: float = 0.28
+var distance: float = 6.6
+var auto_spin: bool = true
+var dragging: bool = false
+var last_gamepad_buttons: Dictionary = {}
+var status: Label
+
+func _ready() -> void:
+	var world := WorldEnvironment.new()
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color("#172536")
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("#d2d9e4")
+	env.ambient_light_energy = 0.65
+	world.environment = env
+	add_child(world)
+	add_light(Vector3(-50,-32,0),Color("#fff0dc"),1.1)
+	add_light(Vector3(-28,145,0),Color("#9dbdff"),0.55)
+	var base := CylinderMesh.new()
+	base.top_radius = 3.05
+	base.bottom_radius = 3.20
+	base.height = 0.18
+	base.radial_segments = 48
+	base.rings = 0
+	place_mesh(base,Vector3(0,-0.095,0),Color("#394756"))
+	var ring := CylinderMesh.new()
+	ring.top_radius = 3.22
+	ring.bottom_radius = 3.22
+	ring.height = 0.045
+	ring.radial_segments = 48
+	ring.rings = 0
+	place_mesh(ring,Vector3(0,-0.19,0),Color("#687c8d"))
+	var ground := PlaneMesh.new()
+	ground.size = Vector2(200,200)
+	place_mesh(ground,Vector3(0,-0.24,0),Color("#223141"))
+	var shadow := CylinderMesh.new()
+	shadow.top_radius = 1.0
+	shadow.bottom_radius = 1.0
+	shadow.height = 0.005
+	shadow.radial_segments = 20
+	shadow.rings = 0
+	var sh := place_mesh(shadow,Vector3(0,0.003,0),Color("#29333e"))
+	sh.scale = Vector3(1.03,1,2.10)
+	car = preload("res://car.tscn").instantiate()
+	add_child(car)
+	camera = Camera3D.new()
+	camera.fov = 48
+	camera.near = 0.1
+	camera.far = 80
+	add_child(camera)
+	camera.make_current()
+	build_ui()
+	update_camera()
+
+func add_light(rot: Vector3, color: Color, energy: float) -> void:
+	var light := DirectionalLight3D.new()
+	light.rotation_degrees = rot
+	light.light_color = color
+	light.light_energy = energy
+	light.shadow_enabled = false
+	add_child(light)
+
+func place_mesh(mesh: Mesh, pos: Vector3, color: Color) -> MeshInstance3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color
+	m.roughness = 0.9
+	var instance := MeshInstance3D.new()
+	instance.mesh = mesh
+	instance.material_override = m
+	instance.position = pos
+	add_child(instance)
+	return instance
+
+func ui_label(parent: Node, pos: Vector2, value: String, size: int, color: Color) -> Label:
+	var l := Label.new()
+	l.position = pos
+	l.text = value
+	l.add_theme_font_size_override("font_size",size)
+	l.add_theme_color_override("font_color",color)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(l)
+	return l
+
+func build_ui() -> void:
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	var root := Control.new()
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(root)
+	for y in [0,207]:
+		var bar := ColorRect.new()
+		bar.position = Vector2(0,y)
+		bar.size = Vector2(320,33 if y > 0 else 31)
+		bar.color = Color("#101a26")
+		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		root.add_child(bar)
+	ui_label(root,Vector2(9,2),"PROJECT N64  /  GARAGE",10,Color("#91aabd"))
+	ui_label(root,Vector2(9,12),"APEX GT",15,Color("#f0f3ed"))
+	ui_label(root,Vector2(254,10),"V0.1.0",11,Color("#e2ae5f"))
+	status = ui_label(root,Vector2(9,209),"A/D orbit   W/S zoom   C paint   R reset",10,Color("#eef0e7"))
+	ui_label(root,Vector2(9,222),"Drag / stick: view  |  Space: auto orbit",9,Color("#a3bacd"))
+
+func _process(delta: float) -> void:
+	var orbit: float = float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A))
+	var zoom: float = float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W))
+	var tilt: float = 0.0
+	var pads := Input.get_connected_joypads()
+	if not pads.is_empty():
+		var id: int = pads[0]
+		var x := Input.get_joy_axis(id,JOY_AXIS_LEFT_X)
+		var y := Input.get_joy_axis(id,JOY_AXIS_LEFT_Y)
+		if absf(x)>0.18:
+			orbit += x
+		if absf(y)>0.18:
+			tilt = y
+		var z := Input.get_joy_axis(id,JOY_AXIS_RIGHT_Y)
+		if absf(z)>0.18:
+			zoom += z
+		pad_button(id,JOY_BUTTON_A,1)
+		pad_button(id,JOY_BUTTON_B,2)
+		pad_button(id,JOY_BUTTON_Y,3)
+	if absf(orbit)>0.05 or absf(zoom)>0.05 or absf(tilt)>0.05:
+		auto_spin = false
+	angle += (orbit*1.6 + (0.30 if auto_spin else 0.0))*delta
+	pitch = clampf(pitch-tilt*delta,0.12,0.95)
+	distance = clampf(distance+zoom*3.5*delta,4.1,10.0)
+	update_camera()
+
+func pad_button(id: int, button: JoyButton, action: int) -> void:
+	var held := Input.is_joy_button_pressed(id,button)
+	if held and not last_gamepad_buttons.get(button,false):
+		if action == 1:
+			car.call("next_paint")
+		elif action == 2:
+			reset_view()
+		else:
+			auto_spin = not auto_spin
+	last_gamepad_buttons[button] = held
+
+func reset_view() -> void:
+	angle = -0.68
+	pitch = 0.28
+	distance = 6.6
+	auto_spin = true
+
+func update_camera() -> void:
+	var target := Vector3(0,0.63,0)
+	camera.position = target+Vector3(sin(angle)*cos(pitch),sin(pitch),-cos(angle)*cos(pitch))*distance
+	camera.look_at(target,Vector3.UP)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		match event.physical_keycode:
+			KEY_C: car.call("next_paint")
+			KEY_R: reset_view()
+			KEY_SPACE: auto_spin = not auto_spin
+	if event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			dragging = event.pressed
+			if dragging:
+				auto_spin = false
+		if event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			distance = maxf(4.1,distance-0.45)
+		if event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			distance = minf(10.0,distance+0.45)
+	if event is InputEventMouseMotion and dragging:
+		angle -= event.relative.x*0.012
+		pitch = clampf(pitch+event.relative.y*0.008,0.12,0.95)
