@@ -1,4 +1,4 @@
-# Project N64 — v0.5.0
+# Project N64 — v0.6.0
 
 An original N64-era arcade driving game in development. This first milestone is a car-model inspection garage, not a driving demo.
 
@@ -29,3 +29,5 @@ V0.3.0 refines the roof, windshield rake, fender shoulders, hood and spoiler. Ga
 V0.4.0: reference-based body station loft, forward cabin, recessed multi-piece front fascia and taller reflector headlamps. Reference: https://www.nissan-global.com/EN/HERITAGE_COLLECTION/skyline_gt-r_1999.html . Hand-modeled approximation, not a scan.
 
 V0.5.0: upturned front lower bumper, shorter lip, sculpted painted rear bumper, recessed plate surround, thinner rear lamp housings.
+
+V0.6.0: shorten the rear overhang by 0.43 m for the requested stylized silhouette, keeping the 2.665 m wheelbase and front geometry. Overall body length is now approximately 4.17 m rather than stock 4.60 m.

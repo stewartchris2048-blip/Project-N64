@@ -116,8 +116,8 @@ func build_body() -> void:
 		[0.875,0.8925,0.93,0.48],[0.975,0.8925,0.935,0.60],
 		[1.175,0.8925,0.94,0.685],[1.375,0.8925,0.94,0.60],
 		[1.475,0.89,0.94,0.48],[1.555,0.88,0.94,0.22],
-		[1.95,0.86,0.93,0.20],[2.19,0.84,0.91,0.21],
-		[2.26,0.80,0.88,0.22],[2.30,0.75,0.84,0.25]]
+		[1.72201,0.86,0.93,0.20],[1.82349,0.84,0.91,0.21],
+		[1.85309,0.80,0.88,0.22],[1.87,0.75,0.84,0.25]]
 	var rings: Array = []
 	for spec in specs:
 		rings.append(ring(spec[0],spec[1],spec[2],spec[3]))
@@ -135,7 +135,7 @@ func build_body() -> void:
 			panel([r[j],r[k],t[k],t[j]],dark if j == 11 else paint,direction)
 	# Front is built as individual bumper fascia pieces instead of a solid cap.
 	build_rear_fascia()
-	box_at(Vector3(0,0.24,0),Vector3(1.25,0.10,3.76),dark)
+	box_at(Vector3(0,0.24,-0.19),Vector3(1.25,0.10,3.38),dark)
 	build_fascia()
 
 func front_quad(x1: float, x2: float, y1: float, y2: float, z: float, material: Material) -> void:
@@ -166,15 +166,15 @@ func rear_quad(x1: float, x2: float, y1: float, y2: float, z: float, material: M
 
 func build_rear_fascia() -> void:
 	# Separate trunk, recessed plate pocket and shaped painted bumper.
-	rear_quad(-0.75,0.75,0.25,0.84,2.295,paint)
-	rear_quad(-0.71,0.71,0.82,0.835,2.306,dark)
-	rear_quad(-0.72,0.72,0.465,0.48,2.306,dark)
-	rear_quad(-0.22,0.22,0.505,0.635,2.302,dark)
-	panel([Vector3(-0.70,0.265,2.24),Vector3(0.70,0.265,2.24),Vector3(0.77,0.38,2.30),Vector3(-0.77,0.38,2.30)],paint,Vector3(0,-0.4,1))
-	rear_quad(-0.52,0.52,0.265,0.30,2.245,dark)
+	rear_quad(-0.75,0.75,0.25,0.84,1.865,paint)
+	rear_quad(-0.71,0.71,0.82,0.835,1.876,dark)
+	rear_quad(-0.72,0.72,0.465,0.48,1.876,dark)
+	rear_quad(-0.22,0.22,0.505,0.635,1.872,dark)
+	panel([Vector3(-0.70,0.265,1.81),Vector3(0.70,0.265,1.81),Vector3(0.77,0.38,1.87),Vector3(-0.77,0.38,1.87)],paint,Vector3(0,-0.4,1))
+	rear_quad(-0.52,0.52,0.265,0.30,1.815,dark)
 	for side in [-1.0,1.0]:
 		var x: float = side
-		panel([Vector3(x*0.75,0.38,2.30),Vector3(x*0.80,0.24,2.26),Vector3(x*0.80,0.80,2.26),Vector3(x*0.75,0.84,2.30)],paint,Vector3(x,0,1))
+		panel([Vector3(x*0.75,0.38,1.87),Vector3(x*0.80,0.24,1.83),Vector3(x*0.80,0.80,1.83),Vector3(x*0.75,0.84,1.87)],paint,Vector3(x,0,1))
 
 func window_panel(p: Array, outward: Vector3, inset: float = 0.075) -> void:
 	panel(p, paint, outward)
@@ -263,18 +263,18 @@ func build_details() -> void:
 		for outer in [true,false]:
 			var x: float = s*(0.61 if outer else 0.365)
 			var rad: float = 0.108 if outer else 0.085
-			rear_disc(x,0.705,2.301,rad+0.009,0.014,dark)
-			rear_disc(x,0.705,2.312,rad,0.010,tail)
-			rear_disc(x,0.705,2.319,rad*0.64,0.005,mat(Color("#d93236")))
-		box_at(Vector3(s*0.59,1.045,1.84),Vector3(0.075,0.21,0.17),paint)
-		box_at(Vector3(s*0.82,1.15,1.86),Vector3(0.025,0.095,0.30),paint)
-	box_at(Vector3(0,1.16,1.86),Vector3(1.67,0.045,0.29),paint)
-	rear_quad(-0.10,0.10,0.35,0.39,2.306,dark)
-	rear_quad(-0.155,0.155,0.535,0.607,2.310,alloy)
-	box_at(Vector3(0.25,0.83,2.317),Vector3(0.07,0.035,0.013),alloy)
-	box_at(Vector3(0.29,0.83,2.33),Vector3(0.025,0.035,0.010),tail)
-	rear_disc(-0.59,0.23,2.24,0.052,0.13,alloy)
-	rear_disc(-0.59,0.23,2.309,0.039,0.008,dark)
+			rear_disc(x,0.705,1.871,rad+0.009,0.014,dark)
+			rear_disc(x,0.705,1.882,rad,0.010,tail)
+			rear_disc(x,0.705,1.889,rad*0.64,0.005,mat(Color("#d93236")))
+		box_at(Vector3(s*0.59,1.045,1.56),Vector3(0.075,0.21,0.17),paint)
+		box_at(Vector3(s*0.82,1.15,1.58),Vector3(0.025,0.095,0.24),paint)
+	box_at(Vector3(0,1.16,1.58),Vector3(1.67,0.045,0.23),paint)
+	rear_quad(-0.10,0.10,0.35,0.39,1.876,dark)
+	rear_quad(-0.155,0.155,0.535,0.607,1.88,alloy)
+	box_at(Vector3(0.25,0.83,1.887),Vector3(0.07,0.035,0.013),alloy)
+	box_at(Vector3(0.29,0.83,1.9),Vector3(0.025,0.035,0.010),tail)
+	rear_disc(-0.59,0.23,1.81,0.052,0.13,alloy)
+	rear_disc(-0.59,0.23,1.879,0.039,0.008,dark)
 
 func cylinder_at(pos: Vector3, radius: float, depth: float, material: Material, segments: int = 12) -> void:
 	var mesh := CylinderMesh.new()
