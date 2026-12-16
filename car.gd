@@ -116,11 +116,28 @@ func build_body() -> void:
 		[0.875,0.8925,0.93,0.48],[0.975,0.8925,0.935,0.60],
 		[1.175,0.8925,0.94,0.685],[1.375,0.8925,0.94,0.60],
 		[1.475,0.89,0.94,0.48],[1.555,0.88,0.94,0.22],
-		[1.72201,0.86,0.93,0.20],[1.82349,0.84,0.91,0.21],
-		[1.85309,0.80,0.88,0.22],[1.87,0.75,0.84,0.25]]
+		[1.72,0.86,0.93,0.21],[1.83,0.84,0.915,0.23],
+		[1.91,0.80,0.89,0.25],[1.94,0.75,0.85,0.29]]
 	var rings: Array = []
 	for spec in specs:
-		rings.append(ring(spec[0],spec[1],spec[2],spec[3]))
+		var section: Array = ring(spec[0],spec[1],spec[2],spec[3])
+		# Pull the lower skirt inward while letting the middle bumper bulge rearward.
+		if float(spec[0]) > 1.55:
+			var blend: float = clampf((float(spec[0])-1.55)/0.39,0.0,1.0)
+			for index in [0,11]:
+				var p: Vector3 = section[index]
+				p.z -= 0.085*blend
+				p.x *= 1.0-0.07*blend
+				section[index] = p
+			for index in [1,10]:
+				var p: Vector3 = section[index]
+				p.z -= 0.045*blend
+				section[index] = p
+			for index in [2,9]:
+				var p: Vector3 = section[index]
+				p.z += 0.04*blend
+				section[index] = p
+		rings.append(section)
 	for i in range(rings.size()-1):
 		var r: Array = rings[i]
 		var t: Array = rings[i+1]
@@ -164,17 +181,57 @@ func build_fascia() -> void:
 func rear_quad(x1: float, x2: float, y1: float, y2: float, z: float, material: Material) -> void:
 	panel([Vector3(x1,y1,z),Vector3(x2,y1,z),Vector3(x2,y2,z),Vector3(x1,y2,z)],material,Vector3.BACK)
 
+func rear_band(low: Array, high: Array, material: Material) -> void:
+	for i in range(low.size()-1):
+		panel([low[i],low[i+1],high[i+1],high[i]],material,Vector3.BACK)
+
+func rear_row(y: float, z: float, width: float, corner_z: float) -> Array:
+	return [Vector3(-width,y,corner_z),Vector3(-width*0.82,y,z),Vector3(0,y,z+0.008),Vector3(width*0.82,y,z),Vector3(width,y,corner_z)]
+
 func build_rear_fascia() -> void:
-	# Separate trunk, recessed plate pocket and shaped painted bumper.
-	rear_quad(-0.75,0.75,0.25,0.84,1.865,paint)
-	rear_quad(-0.71,0.71,0.82,0.835,1.876,dark)
-	rear_quad(-0.72,0.72,0.465,0.48,1.876,dark)
-	rear_quad(-0.22,0.22,0.505,0.635,1.872,dark)
-	panel([Vector3(-0.70,0.265,1.81),Vector3(0.70,0.265,1.81),Vector3(0.77,0.38,1.87),Vector3(-0.77,0.38,1.87)],paint,Vector3(0,-0.4,1))
-	rear_quad(-0.52,0.52,0.265,0.30,1.815,dark)
+	# Sculpted R34-inspired rear contour. The lower edge is tucked under the bumper.
+	var rows: Array = [
+		rear_row(0.285,1.855,0.62,1.855),
+		rear_row(0.325,1.92,0.69,1.895),
+		rear_row(0.415,1.985,0.75,1.955),
+		rear_row(0.49,1.982,0.76,1.95),
+		rear_row(0.53,1.947,0.76,1.935),
+		rear_row(0.77,1.947,0.735,1.935),
+		rear_row(0.84,1.94,0.70,1.935),
+		rear_row(0.85,1.94,0.48,1.94)]
+	for i in range(rows.size()-1):
+		rear_band(rows[i],rows[i+1],paint)
+	# Trunk seam, plate surround and narrow dark lower insert.
+	rear_quad(-0.60,0.60,0.811,0.821,1.963,dark)
+	rear_quad(-0.54,0.54,0.503,0.512,1.979,dark)
+	rear_quad(-0.215,0.215,0.55,0.65,1.961,dark)
+	rear_quad(-0.43,0.43,0.315,0.335,1.937,dark)
+	# Join each horizontal fascia edge to the true last loft station so the corners are closed.
+	var edge: Array = ring(1.94,0.75,0.85,0.29)
+	for index in [0,11]:
+		var p: Vector3 = edge[index]
+		p.z -= 0.085
+		p.x *= 0.93
+		edge[index] = p
+	for index in [1,10]:
+		var p: Vector3 = edge[index]
+		p.z -= 0.045
+		edge[index] = p
+	for index in [2,9]:
+		var p: Vector3 = edge[index]
+		p.z += 0.04
+		edge[index] = p
 	for side in [-1.0,1.0]:
-		var x: float = side
-		panel([Vector3(x*0.75,0.38,1.87),Vector3(x*0.80,0.24,1.83),Vector3(x*0.80,0.80,1.83),Vector3(x*0.75,0.84,1.87)],paint,Vector3(x,0,1))
+		var right: bool = side > 0.0
+		var outer_indices: Array = [11,10,9,8,7,6] if right else [0,1,2,3,4,5]
+		var column: int = 4 if right else 0
+		var match_rows: Array = [0,1,2,4,6,7]
+		for k in range(outer_indices.size()-1):
+			var a: Vector3 = edge[outer_indices[k]]
+			var b: Vector3 = edge[outer_indices[k+1]]
+			var c: Vector3 = rows[match_rows[k+1]][column]
+			var d: Vector3 = rows[match_rows[k]][column]
+			panel([a,b,c,d],paint,Vector3(side,0,1))
 
 func window_panel(p: Array, outward: Vector3, inset: float = 0.075) -> void:
 	panel(p, paint, outward)
@@ -263,18 +320,21 @@ func build_details() -> void:
 		for outer in [true,false]:
 			var x: float = s*(0.61 if outer else 0.365)
 			var rad: float = 0.108 if outer else 0.085
-			rear_disc(x,0.705,1.871,rad+0.009,0.014,dark)
-			rear_disc(x,0.705,1.882,rad,0.010,tail)
-			rear_disc(x,0.705,1.889,rad*0.64,0.005,mat(Color("#d93236")))
-		box_at(Vector3(s*0.59,1.045,1.56),Vector3(0.075,0.21,0.17),paint)
-		box_at(Vector3(s*0.82,1.15,1.58),Vector3(0.025,0.095,0.24),paint)
-	box_at(Vector3(0,1.16,1.58),Vector3(1.67,0.045,0.23),paint)
-	rear_quad(-0.10,0.10,0.35,0.39,1.876,dark)
-	rear_quad(-0.155,0.155,0.535,0.607,1.88,alloy)
-	box_at(Vector3(0.25,0.83,1.887),Vector3(0.07,0.035,0.013),alloy)
-	box_at(Vector3(0.29,0.83,1.9),Vector3(0.025,0.035,0.010),tail)
-	rear_disc(-0.59,0.23,1.81,0.052,0.13,alloy)
-	rear_disc(-0.59,0.23,1.879,0.039,0.008,dark)
+			rear_disc(x,0.705,1.951,rad+0.009,0.014,dark)
+			rear_disc(x,0.705,1.962,rad,0.010,tail)
+			rear_disc(x,0.705,1.969,rad*0.64,0.005,mat(Color("#d93236")))
+		var foot := box_at(Vector3(s*0.59,1.035,1.64),Vector3(0.052,0.20,0.105),paint)
+		foot.rotation.x = -0.29
+		var endplate := box_at(Vector3(s*0.795,1.13,1.69),Vector3(0.018,0.075,0.205),paint)
+		endplate.rotation.x = -0.10
+	var wing := box_at(Vector3(0,1.145,1.69),Vector3(1.60,0.036,0.22),paint)
+	wing.rotation.x = -0.10
+	rear_quad(-0.10,0.10,0.35,0.39,1.98,dark)
+	rear_quad(-0.155,0.155,0.566,0.624,1.975,alloy)
+	box_at(Vector3(0.25,0.795,1.96),Vector3(0.07,0.035,0.013),alloy)
+	box_at(Vector3(0.29,0.795,1.972),Vector3(0.025,0.035,0.010),tail)
+	rear_disc(-0.59,0.23,1.90,0.052,0.13,alloy)
+	rear_disc(-0.59,0.23,1.969,0.039,0.008,dark)
 
 func cylinder_at(pos: Vector3, radius: float, depth: float, material: Material, segments: int = 12) -> void:
 	var mesh := CylinderMesh.new()
