@@ -1,6 +1,6 @@
 extends Node3D
 const DRIVER = preload("res://driver.gd")
-var road_half: float = 2.7
+var road_half: float = 3.5
 var drift_track: bool = false
 var drift_label: Label
 var path_points: Array[Vector3] = []
@@ -61,7 +61,7 @@ func _ready() -> void:
 	if not pads.is_empty():
 		garage_last = Input.is_joy_button_pressed(pads[0],JOY_BUTTON_START)
 	drift_track = int(get_tree().get_meta("track_id",0))==1
-	road_half = 1.9 if drift_track else 2.7
+	road_half = 2.7 if drift_track else 3.5
 	build_environment()
 	build_track()
 	car = DRIVER.new()
@@ -119,7 +119,7 @@ func sample_track() -> void:
 		for j in range(steps):
 			var t: float = float(j)/float(steps)
 			var p: Vector3 = 0.5*((2.0*b)+(-a+c)*t+(2.0*a-5.0*b+4.0*c-d)*t*t+(-a+3.0*b-3.0*c+d)*t*t*t)
-			path_points.append(p*(0.55 if drift_track else 0.42))
+			path_points.append(p*(0.67 if drift_track else 0.52))
 	if drift_track:
 		# Smooth curvature at spline knots to keep the wide inside edge usable.
 		for pass_index in range(5):
@@ -404,7 +404,7 @@ func label(parent: Node, pos: Vector2, text_value: String, font: int) -> Label:
 func build_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
-	label(layer,Vector2(7,4),"SWITCHBACK PARK / V0.14.3" if drift_track else "COASTAL CIRCUIT / V0.14.3",10)
+	label(layer,Vector2(7,4),"SWITCHBACK PARK / V0.14.4" if drift_track else "COASTAL CIRCUIT / V0.14.4",10)
 	if car.get("drift_mode"):
 		drift_label = label(layer,Vector2(7,30),"ANGLE 00",10)
 	lap_label = label(layer,Vector2(7,17),"LAP 1",11)
