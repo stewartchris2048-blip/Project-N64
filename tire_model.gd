@@ -20,3 +20,17 @@ static func force(vx: float, vy: float, rim: float, cap: float, sliding_ratio: f
 	var magnitude: float = cap*adhesion*lerpf(1.0,sliding_ratio,transition)
 	var direction: Vector2 = demand.normalized().lerp(relative.normalized(),transition).normalized()
 	return direction*magnitude
+
+# Realistic-arcade tire: lateral force retains priority as the car approaches a
+# broadside slide. Force is still capped by the friction circle.
+static func arcade_force(vx: float, vy: float, requested_x: float, cap: float, lateral_scale: float, locked: bool, drift: bool) -> Vector2:
+	if cap<=0.0:
+		return Vector2.ZERO
+	if locked:
+		var slip := Vector2(-vx,-vy)
+		return slip.normalized()*cap*0.76*minf(slip.length()/1.8,1.0)
+	var slip_angle: float = atan2(vy,maxf(absf(vx),2.5))
+	var stiffness: float = 5.0 if drift else 7.0
+	var lateral: float = -tanh(slip_angle*stiffness)*cap*clampf(lateral_scale,0.35,1.0)
+	var budget_x: float = sqrt(maxf(cap*cap-lateral*lateral,0.0))
+	return Vector2(clampf(requested_x,-budget_x,budget_x),lateral)

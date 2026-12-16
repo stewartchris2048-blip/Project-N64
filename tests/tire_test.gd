@@ -22,5 +22,14 @@ func _initialize() -> void:
 				check(result.dot(Vector2(vx-rim,vy))<=0.01,"Contact patch cannot generate energy")
 				check(result.y*vy<=0.01,"Lateral force opposes slip")
 				samples += 1
+	for vx in [-30.0,0.0,30.0]:
+		for vy in [-30.0,0.0,30.0]:
+			for drive in [-12000.0,0.0,12000.0]:
+				for locked in [false,true]:
+					var force: Vector2 = TIRE.arcade_force(vx,vy,drive,cap,0.5,locked,true)
+					check(force.is_finite(),"Arcade finite force")
+					check(force.length()<=cap+0.01,"Arcade friction circle")
+					check(force.y*vy<=0.01,"Arcade lateral friction direction")
+					samples += 1
 	print("Tire model samples: ",samples," failures: ",failures)
 	quit(0 if failures==0 else 1)

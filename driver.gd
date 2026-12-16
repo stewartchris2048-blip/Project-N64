@@ -145,7 +145,7 @@ func read_controls(delta: float) -> void:
 		var id: int = pads[0]
 		var axis: float = Input.get_joy_axis(id,JOY_AXIS_LEFT_X)
 		if absf(axis)>0.12:
-			target = -signf(axis)*pow((absf(axis)-0.12)/0.88,1.35)
+			target = -signf(axis)*pow(clampf((absf(axis)-0.12)/0.88,0.0,1.0),1.8 if drift_mode else 1.35)
 		throttle = maxf(throttle,maxf(0.0,Input.get_joy_axis(id,JOY_AXIS_TRIGGER_RIGHT)))
 		brake = maxf(brake,maxf(0.0,Input.get_joy_axis(id,JOY_AXIS_TRIGGER_LEFT)))
 		handbrake = handbrake or Input.is_joy_button_pressed(id,JOY_BUTTON_A)
@@ -154,29 +154,24 @@ func read_controls(delta: float) -> void:
 		throttle = float(test_controls.get("throttle",0.0))
 		brake = float(test_controls.get("brake",0.0))
 		handbrake = bool(test_controls.get("handbrake",false))
-	steer = move_toward(steer,target,delta*(6.0 if drift_mode else 3.0))
+	var steering_rate: float = 5.5 if drift_mode else 3.0
+	if drift_mode and absf(target)>absf(steer) and target*steer>=0.0:
+		steering_rate = lerpf(4.8,2.6,smoothstep(5.0,30.0,speed_mps()))
+	steer = move_toward(steer,target,delta*steering_rate)
 	smooth_throttle = move_toward(smooth_throttle,throttle,delta*(3.5 if throttle>smooth_throttle else 7.0))
 	smooth_brake = move_toward(smooth_brake,brake,delta*7.0)
 
-func update_steering(speed: float, forward_speed: float) -> void:
-	var side_speed: float = linear_velocity.dot(global_basis.x)
-	var body_slip: float = atan2(side_speed,maxf(absf(forward_speed),2.0))
+func update_steering(speed: float, _forward_speed: float) -> void:
+	# Permanent angle kit: full lock available at every speed and slip angle.
 	var physical_lock: float = deg_to_rad(65.0) if drift_mode else 0.55
-	var road_lock: float = minf(physical_lock,maxf(0.055,atan(2.665*(11.0 if drift_mode else 13.0)/maxf(speed*speed,1.0))))
-	if drift_mode:
-		# Positive steer points left, positive lateral velocity points right.
-		# Restore countersteer authority progressively as body slip develops.
-		var recovery: float = smoothstep(0.10,0.42,absf(body_slip))
-		if steer*body_slip<0.0:
-			road_lock = lerpf(road_lock,physical_lock,recovery)
+	var road_lock: float = physical_lock if drift_mode else minf(physical_lock,maxf(0.075,atan(2.665*13.0/maxf(speed*speed,1.0))))
 	var central: float = steer*road_lock
 	for i in range(2):
 		var radius: float = 2.665/maxf(tan(absf(central)),0.0001)
 		var inner: bool = (central>0.0 and i==0) or (central<0.0 and i==1)
 		var wheel_angle: float = atan(2.665/maxf(radius+(-0.765 if inner else 0.765),0.5))
-		# Drift knuckles use reduced Ackermann for more parallel steering at lock.
 		if drift_mode:
-			wheel_angle = lerpf(absf(central),wheel_angle,0.18)
+			wheel_angle = absf(central)
 		steering_angles[i] = signf(central)*minf(wheel_angle,physical_lock)
 
 func engine_torque(delta: float, speed: float, forward_speed: float) -> float:
@@ -184,9 +179,7 @@ func engine_torque(delta: float, speed: float, forward_speed: float) -> float:
 		reverse_engaged = false
 	elif brake>0.1 and speed<0.65:
 		reverse_engaged = true
-	var driven_speed: float = (absf(omega[2])+absf(omega[3]))*0.5
-	if not drift_mode:
-		driven_speed = (absf(omega[0])+absf(omega[1])+absf(omega[2])+absf(omega[3]))*0.25
+	var driven_speed: float = absf(forward_speed)/RADIUS
 	var road_rpm: float = absf(forward_speed)/RADIUS*GEARS[gear]*FINAL_DRIVE*60.0/TAU
 	shift_timer = maxf(0.0,shift_timer-delta)
 	if not reverse_engaged and shift_timer<=0.0:
@@ -259,25 +252,18 @@ func _physics_process(delta: float) -> void:
 			var transfer: float = clampf((compression[axle]-compression[axle+1])*rate,-wheel_loads[axle],wheel_loads[axle+1])
 			wheel_loads[axle] += transfer
 			wheel_loads[axle+1] -= transfer
-	# Pass 2: apply normal and combined-slip tangential forces at each contact patch.
-	var previous_omega: Array[float] = omega.duplicate()
+	# Pass 2: force-based arcade tires. Wheel rotation is a visual/drivetrain state,
+	# not a stiff feedback loop that can starve lateral grip of available force.
+	var body_forward: float = linear_velocity.dot(forward)
+	var body_side: float = linear_velocity.dot(global_basis.x)
+	var body_slip: float = atan2(absf(body_side),maxf(absf(body_forward),1.0))
+	var severe_slide: float = smoothstep(0.55,1.35,body_slip)
+	var power_scale: float = lerpf(1.0,0.12,severe_slide)
 	for i in range(4):
 		var share: float = (0.0 if i<2 else 0.5) if drift_mode else (0.22 if i<2 else 0.28)
-		# Limited slip differential: internal torque transfer, no net added torque.
-		var mate: int = i^1
-		var lock_rate: float = 12.0 if drift_mode and i>=2 else 3.0
-		var differential: float = clampf((previous_omega[mate]-previous_omega[i])*lock_rate,-350.0,350.0) if share>0.0 else 0.0
-		var torque: float = axle_torque*share+differential
-		var service_brake: float = (2100.0 if i<2 else 1250.0)*smooth_brake if not reverse_engaged else 0.0
-		var parking_brake: float = 4200.0 if handbrake and i>=2 else 0.0
-		if parking_brake>0.0:
-			torque = 0.0
-		if smooth_throttle<0.02 and not reverse_engaged and share>0.0:
-			service_brake += 65.0
 		var hit: Dictionary = contacts[i]
 		if hit.is_empty() or wheel_loads[i]<=0.01:
-			omega[i] = move_toward(omega[i]+torque*delta/WHEEL_INERTIA,0.0,(service_brake+parking_brake)*delta/WHEEL_INERTIA)
-			omega[i] = clampf(omega[i],-300.0,400.0)
+			omega[i] = move_toward(omega[i],0.0,delta*5.0)
 		else:
 			var point: Vector3 = hit["position"]
 			var normal: Vector3 = hit["normal"]
@@ -289,33 +275,50 @@ func _physics_process(delta: float) -> void:
 			var right: Vector3 = tangent.cross(normal).normalized()
 			var vx: float = velocity.dot(tangent)
 			var vy: float = velocity.dot(right)
-			var peak: float = (1.23 if i<2 else 1.12) if drift_mode else (1.38 if i<2 else 1.40)
-			var slide: float = (0.91 if i<2 else 0.87) if drift_mode else 0.90
+			var rear: bool = i>=2
+			var locked: bool = handbrake and rear
+			var mu: float = (1.24 if rear else 1.30) if drift_mode else (1.49 if rear else 1.45)
 			var collider: Object = hit["collider"]
-			if collider!=null and collider.has_meta("grass") and get_parent().has_method("on_asphalt") and not get_parent().call("on_asphalt",point):
-				peak = 0.53
-				slide = 0.80
-			var cap: float = TIRE.capacity(wheel_loads[i],peak)
-			var lateral_stiffness: float = (11.0 if i<2 else 9.5) if drift_mode else 15.0
-			var total := Vector2.ZERO
-			var sub_dt: float = delta/16.0
-			for substep in range(16):
-				var rim_speed: float = omega[i]*RADIUS
-				var slip: float = (rim_speed-vx)/maxf(maxf(absf(vx),absf(rim_speed)),2.5)
-				var drive: float = torque
-				if not drift_mode and drive>0.0:
-					drive *= 1.0-0.88*smoothstep(0.12,0.28,slip)
-				var stopping: float = service_brake
-				if not drift_mode and vx>4.0:
-					stopping *= 1.0-0.90*smoothstep(0.12,0.30,-slip)
-				var force: Vector2 = TIRE.force(vx,vy,rim_speed,cap,slide,lateral_stiffness)
-				total += force/16.0
-				var next_omega: float = omega[i]+(drive-force.x*RADIUS)*sub_dt/WHEEL_INERTIA
-				omega[i] = move_toward(next_omega,0.0,(stopping+parking_brake)*sub_dt/WHEEL_INERTIA)
-				omega[i] = clampf(omega[i],-300.0,400.0)
-			apply_force(tangent*total.x+right*total.y,arm)
+			var offroad: bool = collider!=null and collider.has_meta("grass") and get_parent().has_method("on_asphalt") and not get_parent().call("on_asphalt",point)
+			if offroad:
+				mu = 0.72
+			var cap: float = TIRE.capacity(wheel_loads[i],mu)
+			var drive_force: float = axle_torque/RADIUS*share*power_scale
+			var braking: float = (1900.0 if not rear else 1250.0)/RADIUS*smooth_brake if not reverse_engaged else 0.0
+			if braking>0.0:
+				drive_force = 0.0
+			var longitudinal: float = drive_force-clampf(vx*1800.0,-braking,braking)-vx*12.0
+			# Rear tires break away progressively with throttle and recover on lift.
+			var release: float = 0.0
+			if drift_mode and rear:
+				release = smooth_throttle*smoothstep(0.07,0.40,absf(vy)/maxf(absf(vx),3.0))*0.52
+				release = maxf(release,smooth_throttle*smoothstep(0.65,1.15,absf(drive_force)/maxf(cap,1.0))*0.36)
+			var lateral_scale: float = (1.0-release) if drift_mode else 1.0
+			var force: Vector2 = TIRE.arcade_force(vx,vy,longitudinal,cap,lateral_scale,locked,drift_mode)
+			# At extreme body slip, powered wheels cannot replenish sideways kinetic energy.
+			if drive_force>0.0 and severe_slide>0.0 and absf(vx)<absf(vy):
+				force.x = minf(force.x,maxf(0.0,drive_force)*power_scale)
+			apply_force(tangent*force.x+right*force.y,arm)
+			var wheelspin: float = 0.0
+			if share>0.0:
+				wheelspin = maxf(0.0,absf(drive_force)-absf(force.x))/maxf(cap,1.0)*minf(8.0,speed+2.0)
+			var desired_omega: float = 0.0 if locked else (vx+signf(drive_force)*wheelspin)/RADIUS
+			omega[i] = lerpf(omega[i],desired_omega,1.0-exp(-delta*20.0))
 		wheel_angles[i] = fposmod(wheel_angles[i]-omega[i]*delta,TAU)
 		wheel_spins[i].rotation.x = wheel_angles[i]
+	# Explicit, bounded arcade stability assistance. No teleporting or velocity replacement.
+	# Lateral damping always removes kinetic energy, and yaw damping opposes rotation.
+	if grounded>=2:
+		var support: float = float(grounded)/4.0
+		var recovery: float = 1.0-smooth_throttle
+		var side_gain: float = (0.38+recovery*1.55+severe_slide*2.3) if drift_mode else (1.7+severe_slide*2.4)
+		var side_axis: Vector3 = Vector3(global_basis.x.x,0.0,global_basis.x.z).normalized()
+		var lateral_speed: float = linear_velocity.dot(side_axis)
+		var damping: float = clampf(-lateral_speed*mass*side_gain,-mass*6.0,mass*6.0)
+		apply_central_force(side_axis*damping*support)
+		var yaw_rate: float = angular_velocity.dot(Vector3.UP)
+		var yaw_gain: float = (0.85+recovery*1.6+severe_slide*1.4) if drift_mode else 2.8
+		apply_torque(Vector3.UP*clampf(-yaw_rate*inertia.y*yaw_gain,-6500.0,6500.0)*support)
 	# Aerodynamic drag and rolling resistance do not act as sideways speed governors.
 	var air: Vector3 = Vector3(linear_velocity.x,0,linear_velocity.z)
 	if air.length()>0.01:

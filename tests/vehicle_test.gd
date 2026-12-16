@@ -53,6 +53,21 @@ func run() -> void:
 		await frames(180)
 		check(car.linear_velocity.length()<17.5,"Coasting lateral slide dissipates speed")
 		check(car.global_position.y>0.28,"Slide underbody clearance")
+		# Full-throttle broadside: the previous regression only tested coasting.
+		car.call("reset_car")
+		car.set("test_controls",{"throttle":0.0})
+		await frames(180)
+		car.linear_velocity = Vector3(18.0,0.0,0.0)
+		car.set("test_controls",{"throttle":1.0})
+		await frames(120)
+		var sideways: float = absf(car.linear_velocity.dot(car.global_basis.x))
+		check(sideways<14.0,"Powered broadside slide loses lateral speed")
+		check(car.linear_velocity.length()<19.5,"Powered broadside does not accelerate indefinitely")
+		if drift:
+			car.set("steer",1.0)
+			car.call("update_steering",30.0,30.0)
+			var angles: Array = car.get("steering_angles")
+			check(absf(angles[0]-deg_to_rad(65.0))<0.01,"Permanent 65 degree angle kit at speed")
 		print("Vehicle ", "RWD" if drift else "AWD", " launch speed=",speed," final slide speed=",car.linear_velocity.length()," height=",car.global_position.y)
 		course.queue_free()
 		await process_frame
