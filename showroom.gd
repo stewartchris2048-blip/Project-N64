@@ -9,6 +9,7 @@ var auto_spin: bool = false
 var dragging: bool = false
 var last_gamepad_buttons: Dictionary = {}
 var status: Label
+var title_label: Label
 
 func _ready() -> void:
 	var world := WorldEnvironment.new()
@@ -48,8 +49,7 @@ func _ready() -> void:
 	var sh := place_mesh(shadow,Vector3(0,0.003,0),Color("#29333e"))
 	sh.scale = Vector3(1.03,1,1.95)
 	sh.position.z = -0.155
-	car = preload("res://car.tscn").instantiate()
-	add_child(car)
+	make_car()
 	camera = Camera3D.new()
 	camera.fov = 48
 	camera.near = 0.1
@@ -102,10 +102,10 @@ func build_ui() -> void:
 		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		root.add_child(bar)
 	ui_label(root,Vector2(9,2),"PROJECT N64 / 1999",10,Color("#91aabd"))
-	ui_label(root,Vector2(9,12),"SKYLINE GT-R R34",13,Color("#f0f3ed"))
-	ui_label(root,Vector2(254,10),"V0.9.0",11,Color("#e2ae5f"))
+	title_label = ui_label(root,Vector2(9,12),"R34 DRIFT / RWD" if get_tree().get_meta("drift_mode",false) else "SKYLINE GT-R R34",13,Color("#f0f3ed"))
+	ui_label(root,Vector2(254,10),"V0.10.0",11,Color("#e2ae5f"))
 	status = ui_label(root,Vector2(9,209),"A/D orbit   W/S zoom   C paint   R reset",10,Color("#eef0e7"))
-	ui_label(root,Vector2(9,222),"Drag: view  |  Space: orbit  |  G: drive",9,Color("#a3bacd"))
+	ui_label(root,Vector2(9,222),"T: swap AWD/RWD  |  G: drive",9,Color("#a3bacd"))
 
 func _process(delta: float) -> void:
 	var orbit: float = float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A))
@@ -158,6 +158,7 @@ func update_camera() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode:
+			KEY_T: swap_car()
 			KEY_G: get_tree().change_scene_to_file("res://circuit.tscn")
 			KEY_C: car.call("next_paint")
 			KEY_R: reset_view()
@@ -174,3 +175,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and dragging:
 		angle -= event.relative.x*0.012
 		pitch = clampf(pitch+event.relative.y*0.008,0.12,0.95)
+
+func make_car() -> void:
+	car = preload("res://car.tscn").instantiate()
+	car.set("drift_mode",bool(get_tree().get_meta("drift_mode",false)))
+	add_child(car)
+
+func swap_car() -> void:
+	get_tree().set_meta("drift_mode",not bool(get_tree().get_meta("drift_mode",false)))
+	remove_child(car)
+	car.queue_free()
+	make_car()
+	title_label.text = "R34 DRIFT / RWD" if get_tree().get_meta("drift_mode",false) else "SKYLINE GT-R R34"

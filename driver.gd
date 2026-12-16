@@ -8,6 +8,8 @@ const MAX_TRAVEL: float = 0.20
 const OFFSETS: Array[Vector3] = [
 	Vector3(-0.765,0.12,-1.49),Vector3(0.765,0.12,-1.49),
 	Vector3(-0.765,0.12,1.175),Vector3(0.765,0.12,1.175)]
+var drift_mode: bool = false
+var ride: float = REST
 var steer: float = 0.0
 var throttle: float = 0.0
 var brake: float = 0.0
@@ -21,6 +23,8 @@ var spawn: Transform3D
 var grounded: int = 0
 
 func _ready() -> void:
+	drift_mode = bool(get_tree().get_meta("drift_mode",false))
+	ride = REST-0.055 if drift_mode else REST
 	mass = 1500.0
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 	center_of_mass = Vector3(0,0.03,-0.10)
@@ -30,17 +34,18 @@ func _ready() -> void:
 	can_sleep = false
 	continuous_cd = true
 	var pm := PhysicsMaterial.new()
-	pm.friction = 0.35
+	pm.friction = 0.02
 	pm.bounce = 0.04
 	physics_material_override = pm
 	var shape := BoxShape3D.new()
-	shape.size = Vector3(1.55,0.43,3.80)
+	shape.size = Vector3(1.32,0.22,3.40)
 	var col := CollisionShape3D.new()
 	col.shape = shape
-	col.position = Vector3(0,0.03,-0.12)
+	col.position = Vector3(0,0.18,-0.12)
 	add_child(col)
 	model = preload("res://car.tscn").instantiate()
 	model.set("build_static_wheels",false)
+	model.set("drift_mode",drift_mode)
 	model.position.y = -0.54
 	add_child(model)
 	for offset in OFFSETS:
@@ -74,7 +79,7 @@ func make_wheel(offset: Vector3) -> void:
 	var spin := Node3D.new()
 	pivot.add_child(spin)
 	var side: float = signf(offset.x)
-	wheel_disc(spin,0,RADIUS,0.248,Color("#181a1e"))
+	wheel_disc(spin,0,RADIUS,(0.30 if drift_mode else 0.248),Color("#181a1e"))
 	wheel_disc(spin,side*0.127,0.249,0.020,Color("#a2aab0"))
 	wheel_disc(spin,side*0.140,0.224,0.012,Color("#272c32"))
 	for j in range(6):
@@ -83,7 +88,7 @@ func make_wheel(offset: Vector3) -> void:
 		mesh.size = Vector3(0.019,0.18,0.045)
 		var spoke := MeshInstance3D.new()
 		spoke.mesh = mesh
-		spoke.material_override = wheel_material(Color("#afb5bb"))
+		spoke.material_override = wheel_material(Color("#d9b56a") if drift_mode else Color("#afb5bb"))
 		spoke.position = Vector3(side*0.151,cos(a)*0.136,sin(a)*0.136)
 		spoke.rotation.x = a
 		spin.add_child(spoke)
@@ -118,18 +123,18 @@ func _physics_process(delta: float) -> void:
 	var up: Vector3 = global_basis.y.normalized()
 	var forward: Vector3 = -global_basis.z.normalized()
 	var speed: float = linear_velocity.length()
-	var max_steer: float = lerpf(0.52,0.105,clampf(speed/60.0,0.0,1.0))
-	var drive: float = 14500.0*throttle*clampf(1.0-speed/79.0,0.0,1.0)
+	var max_steer: float = lerpf(0.95,0.40,clampf(speed/60.0,0.0,1.0)) if drift_mode else lerpf(0.52,0.105,clampf(speed/60.0,0.0,1.0))
+	var drive: float = (21000.0 if drift_mode else 14500.0)*throttle*clampf(1.0-speed/79.0,0.0,1.0)
 	var space := get_world_3d().direct_space_state
 	grounded = 0
 	for i in range(4):
 		var local: Vector3 = OFFSETS[i]
 		var origin: Vector3 = to_global(local)
-		var query := PhysicsRayQueryParameters3D.create(origin,origin-up*(REST+RADIUS+MAX_TRAVEL))
+		var query := PhysicsRayQueryParameters3D.create(origin,origin-up*(ride+RADIUS+MAX_TRAVEL))
 		query.exclude = [get_rid()]
 		query.hit_back_faces = true
 		var hit := space.intersect_ray(query)
-		var travel: float = REST+MAX_TRAVEL
+		var travel: float = ride+MAX_TRAVEL
 		if not hit.is_empty():
 			var point: Vector3 = hit["position"]
 			var normal: Vector3 = hit["normal"]
@@ -137,8 +142,8 @@ func _physics_process(delta: float) -> void:
 				normal = -normal
 			if normal.dot(up)>0.45:
 				grounded += 1
-				travel = clampf(origin.distance_to(point)-RADIUS,REST-MAX_TRAVEL,REST+MAX_TRAVEL)
-				var comp: float = REST-travel
+				travel = clampf(origin.distance_to(point)-RADIUS,ride-MAX_TRAVEL,ride+MAX_TRAVEL)
+				var comp: float = ride-travel
 				var arm: Vector3 = point-global_position
 				var contact_velocity: Vector3 = linear_velocity+angular_velocity.cross(arm)
 				var spring_force: float = clampf(SPRING*comp-DAMPER*contact_velocity.dot(up),0.0,16000.0)
@@ -148,14 +153,16 @@ func _physics_process(delta: float) -> void:
 				var tire_right: Vector3 = tire_forward.cross(normal).normalized()
 				var longitudinal: float = contact_velocity.dot(tire_forward)
 				var lateral: float = contact_velocity.dot(tire_right)
-				var grip: float = 1.18
+				var grip: float = (1.28 if i<2 else 0.88) if drift_mode else 1.18
 				var collider: Object = hit["collider"]
-				if collider != null and collider.has_meta("grass"):
+				if collider != null and collider.has_meta("grass") and not get_parent().call("on_asphalt",point):
 					grip = 0.48
 				if handbrake and i>=2:
 					grip *= 0.18
-				var lateral_force: float = -lateral*3900.0
-				var long_force: float = drive*(0.22 if i<2 else 0.28)
+				var lateral_force: float = -lateral*(1800.0 if drift_mode and i>=2 else 3900.0)
+				if drift_mode and i>=2:
+					lateral_force *= lerpf(1.0,0.40,throttle)
+				var long_force: float = drive*(0.0 if i<2 else 0.5) if drift_mode else drive*(0.22 if i<2 else 0.28)
 				if brake>0.01:
 					if absf(longitudinal)>0.8 or speed>2.0:
 						long_force -= clampf(longitudinal*6000.0,-4800.0,4800.0)*brake
@@ -171,8 +178,8 @@ func _physics_process(delta: float) -> void:
 					force = force.limit_length(spring_force*grip)
 				apply_force(force,arm)
 				if not (handbrake and i>=2):
-					wheel_angles[i] -= longitudinal/RADIUS*delta
-		compression[i] = REST-travel
+					wheel_angles[i] -= (longitudinal+ (throttle*12.0 if drift_mode and i>=2 else 0.0))/RADIUS*delta
+		compression[i] = ride-travel
 		wheel_pivots[i].position = local-Vector3.UP*travel
 		wheel_pivots[i].rotation.y = steer*max_steer if i<2 else 0.0
 		wheel_spins[i].rotation.x = wheel_angles[i]

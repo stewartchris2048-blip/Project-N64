@@ -11,6 +11,7 @@ var amber: StandardMaterial3D
 var palette: Array[Color] = [Color("#245bb4"), Color("#c7cbd0"), Color("#edece6"), Color("#3b294a"), Color("#25292e"), Color("#b92c31")]
 var paint_index: int = 0
 var panel_batches: Dictionary = {}
+var drift_mode: bool = false
 var build_static_wheels: bool = true
 var wheel_nodes: Array[Node3D] = []
 
@@ -34,6 +35,10 @@ func _ready() -> void:
 	build_body()
 	build_cabin()
 	build_details()
+	if drift_mode:
+		paint.albedo_color = Color("#eee9dd")
+		alloy.albedo_color = Color("#d9b56a")
+		build_livery()
 	if build_static_wheels:
 		for side in [-1.0, 1.0]:
 			for z in [-1.49, 1.175]:
@@ -363,3 +368,19 @@ func build_wheel(side: float, z: float) -> void:
 		var spoke := box_at(Vector3(side*0.915,0.33+cos(a)*0.136,z+sin(a)*0.136),Vector3(0.018,0.18,0.043),alloy)
 		spoke.rotation.x = a
 	cylinder_at(Vector3(side*0.928,0.33,z),0.067,0.021,alloy,12)
+
+func build_livery() -> void:
+	var teal := mat(Color("#007d83"))
+	var black := mat(Color("#20252d"))
+	for s in [-1.0,1.0]:
+		var x: float = s*0.831
+		panel([Vector3(x,0.39,-0.90),Vector3(x,0.39,0.68),Vector3(x,0.77,0.30),Vector3(x,0.77,-0.12)],teal,Vector3(s,0,0))
+		panel([Vector3(x+s*0.003,0.40,-0.65),Vector3(x+s*0.003,0.40,-0.39),Vector3(x+s*0.003,0.76,0.12),Vector3(x+s*0.003,0.76,-0.14)],black,Vector3(s,0,0))
+		var decal := Label3D.new()
+		decal.text = "64"
+		decal.font_size = 48
+		decal.pixel_size = 0.004
+		decal.modulate = Color("#f8f3e4")
+		decal.position = Vector3(s*0.84,0.58,0.04)
+		decal.rotation.y = s*PI/2
+		add_child(decal)

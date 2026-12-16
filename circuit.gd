@@ -159,11 +159,11 @@ func build_track() -> void:
 		var curb: SurfaceTool = red_curbs if i%2==0 else white_curbs
 		strip(curb,i,-7.05,-6.50,0.025)
 		strip(curb,i,6.50,7.05,0.025)
-	finish(road,true)
+	finish(road)
 	finish(shoulders)
 	finish(lines)
-	finish(red_curbs,true)
-	finish(white_curbs,true)
+	finish(red_curbs)
+	finish(white_curbs)
 	var start: Vector3 = path_points[0]
 	var dir: Vector3 = (path_points[1]-start).normalized()
 	var across: Vector3 = side_at(0)
@@ -324,7 +324,7 @@ func label(parent: Node, pos: Vector2, text_value: String, font: int) -> Label:
 func build_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
-	label(layer,Vector2(7,4),"COASTAL CIRCUIT / V0.9.0",10)
+	label(layer,Vector2(7,4),"RWD DRIFT / V0.10.0" if car.get("drift_mode") else "COASTAL CIRCUIT / V0.10.0",10)
 	lap_label = label(layer,Vector2(7,17),"LAP 1",11)
 	mode_label = label(layer,Vector2(242,4),"CHASE",10)
 	speed_label = label(layer,Vector2(224,197),"000 MPH",20)
@@ -394,3 +394,13 @@ func _process(delta: float) -> void:
 			car.call("reset_car")
 		pad_last = held
 		reset_last = reset
+
+func on_asphalt(point: Vector3) -> bool:
+	point.y = 0.0
+	for i in range(path_points.size()):
+		var a: Vector3 = path_points[i]
+		var b: Vector3 = path_points[(i+1)%path_points.size()]
+		var closest: Vector3 = Geometry3D.get_closest_point_to_segment(point,a,b)
+		if closest.distance_squared_to(point)<ROAD_HALF*ROAD_HALF:
+			return true
+	return false
