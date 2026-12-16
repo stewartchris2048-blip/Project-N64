@@ -1,6 +1,6 @@
 extends Node3D
 const DRIVER = preload("res://driver.gd")
-var road_half: float = 6.5
+var road_half: float = 6.0
 var drift_track: bool = false
 var drift_label: Label
 var path_points: Array[Vector3] = []
@@ -61,7 +61,7 @@ func _ready() -> void:
 	if not pads.is_empty():
 		garage_last = Input.is_joy_button_pressed(pads[0],JOY_BUTTON_START)
 	drift_track = int(get_tree().get_meta("track_id",0))==1
-	road_half = 8.5 if drift_track else 6.5
+	road_half = 6.5 if drift_track else 6.0
 	build_environment()
 	build_track()
 	car = DRIVER.new()
@@ -193,9 +193,11 @@ func build_track() -> void:
 	var across: Vector3 = side_at(0)
 	var angle: float = atan2(-dir.x,-dir.z)
 	var black := material(Color("#292e35"))
-	for i in range(20 if drift_track else 16):
+	var tile_count: int = ceili(road_half*2.0/0.8)
+	var tile_width: float = road_half*2.0/float(tile_count)
+	for i in range(tile_count):
 		for j in range(2):
-			var tile := box(self,start+across*(-(8.0 if drift_track else 6.0)+float(i)*0.8)+dir*(float(j)*0.75)+Vector3.UP*0.025,Vector3(0.8,0.03,0.75),white if (i+j)%2==0 else black)
+			var tile := box(self,start+across*(-road_half+(float(i)+0.5)*tile_width)+dir*(float(j)*0.75)+Vector3.UP*0.025,Vector3(tile_width,0.03,0.75),white if (i+j)%2==0 else black)
 			tile.rotation.y = angle
 	if drift_track:
 		build_drift_scenery()
@@ -246,7 +248,7 @@ func build_drift_scenery() -> void:
 	var side: Vector3 = side_at(0)
 	for s in [-1.0,1.0]:
 		box(self,start+side*s*(road_half+1.2)+Vector3.UP*2.5,Vector3(0.35,5,0.35),white)
-	box(self,start+Vector3.UP*5.0,Vector3(20,0.7,0.4),rubber)
+	box(self,start+Vector3.UP*5.0,Vector3(2.0*(road_half+1.2)+0.4,0.7,0.4),rubber)
 
 func build_scenery() -> void:
 	var rail := material(Color("#a7afb6"))
@@ -265,11 +267,11 @@ func build_scenery() -> void:
 		var dir: Vector3 = (next-p).normalized()
 		var yaw: float = atan2(-dir.x,-dir.z)
 		for sign_side in [-1.0,1.0]:
-			var marker: Vector3 = p+side*sign_side*8.2
+			var marker: Vector3 = p+side*sign_side*(road_half+1.7)
 			box(self,marker+Vector3.UP*0.44,Vector3(0.17,0.88,0.17),post)
 			box(self,marker+Vector3.UP*0.79,Vector3(0.22,0.17,0.22),rail)
 		if i>35 and i<90:
-			var n := box(self,p+side*8.4+Vector3.UP*0.53,Vector3(0.18,0.52,3.0),rail)
+			var n := box(self,p+side*(road_half+1.9)+Vector3.UP*0.53,Vector3(0.18,0.52,3.0),rail)
 			n.rotation.y = yaw
 	for i in range(95):
 		var index: int = rng.randi_range(0,path_points.size()-1)
@@ -304,8 +306,8 @@ func build_scenery() -> void:
 	var p: Vector3 = path_points[0]
 	var side: Vector3 = side_at(0)
 	for s in [-1.0,1.0]:
-		box(self,p+side*s*7.8+Vector3.UP*3.0,Vector3(0.45,6,0.45),rail)
-	box(self,p+Vector3.UP*5.8,Vector3(16,1.0,0.5),roof)
+		box(self,p+side*s*(road_half+1.3)+Vector3.UP*3.0,Vector3(0.45,6,0.45),rail)
+	box(self,p+Vector3.UP*5.8,Vector3(2.0*(road_half+1.3)+0.4,1.0,0.5),roof)
 
 func build_cameras() -> void:
 	chase = Camera3D.new()
@@ -402,7 +404,7 @@ func label(parent: Node, pos: Vector2, text_value: String, font: int) -> Label:
 func build_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
-	label(layer,Vector2(7,4),"SWITCHBACK PARK / V0.14.1" if drift_track else "COASTAL CIRCUIT / V0.14.1",10)
+	label(layer,Vector2(7,4),"SWITCHBACK PARK / V0.14.2" if drift_track else "COASTAL CIRCUIT / V0.14.2",10)
 	if car.get("drift_mode"):
 		drift_label = label(layer,Vector2(7,30),"ANGLE 00",10)
 	lap_label = label(layer,Vector2(7,17),"LAP 1",11)
