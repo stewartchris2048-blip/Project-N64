@@ -57,6 +57,9 @@ func solid_box(pos: Vector3, size: Vector3, m: Material, grass: bool = false, ya
 		b.collision_layer = 2
 
 func _ready() -> void:
+	var pads := Input.get_connected_joypads()
+	if not pads.is_empty():
+		garage_last = Input.is_joy_button_pressed(pads[0],JOY_BUTTON_START)
 	drift_track = int(get_tree().get_meta("track_id",0))==1
 	road_half = 8.5 if drift_track else 6.5
 	build_environment()
@@ -117,6 +120,12 @@ func sample_track() -> void:
 			var t: float = float(j)/float(steps)
 			var p: Vector3 = 0.5*((2.0*b)+(-a+c)*t+(2.0*a-5.0*b+4.0*c-d)*t*t+(-a+3.0*b-3.0*c+d)*t*t*t)
 			path_points.append(p*(1.0 if drift_track else 0.70))
+	if drift_track:
+		# Smooth curvature at spline knots to keep the wide inside edge usable.
+		for pass_index in range(5):
+			var previous: Array[Vector3] = path_points.duplicate()
+			for i in range(previous.size()):
+				path_points[i] = previous[i]*0.5+(previous[posmod(i-1,previous.size())]+previous[(i+1)%previous.size()])*0.25
 
 func side_at(i: int) -> Vector3:
 	var t: Vector3 = (path_points[(i+1)%path_points.size()]-path_points[posmod(i-1,path_points.size())]).normalized()
@@ -393,7 +402,7 @@ func label(parent: Node, pos: Vector2, text_value: String, font: int) -> Label:
 func build_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
-	label(layer,Vector2(7,4),"SWITCHBACK PARK / V0.14.0" if drift_track else "COASTAL CIRCUIT / V0.14.0",10)
+	label(layer,Vector2(7,4),"SWITCHBACK PARK / V0.14.1" if drift_track else "COASTAL CIRCUIT / V0.14.1",10)
 	if car.get("drift_mode"):
 		drift_label = label(layer,Vector2(7,30),"ANGLE 00",10)
 	lap_label = label(layer,Vector2(7,17),"LAP 1",11)

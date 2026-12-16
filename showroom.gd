@@ -51,6 +51,9 @@ func _ready() -> void:
 	var sh := place_mesh(shadow,Vector3(0,0.003,0),Color("#29333e"))
 	sh.scale = Vector3(1.03,1,1.95)
 	sh.position.z = -0.155
+	var pads := Input.get_connected_joypads()
+	if not pads.is_empty():
+		last_gamepad_buttons[JOY_BUTTON_START] = Input.is_joy_button_pressed(pads[0],JOY_BUTTON_START)
 	selected_track = int(get_tree().get_meta("track_id",0))
 	make_car()
 	camera = Camera3D.new()
@@ -106,7 +109,7 @@ func build_ui() -> void:
 		root.add_child(bar)
 	ui_label(root,Vector2(9,2),"PROJECT N64 / 1999",10,Color("#91aabd"))
 	title_label = ui_label(root,Vector2(9,12),"R34 DRIFT / RWD" if get_tree().get_meta("drift_mode",false) else "SKYLINE GT-R R34",13,Color("#f0f3ed"))
-	ui_label(root,Vector2(254,10),"V0.14.0",11,Color("#e2ae5f"))
+	ui_label(root,Vector2(254,10),"V0.14.1",11,Color("#e2ae5f"))
 	status = ui_label(root,Vector2(9,209),"A/D orbit   W/S zoom   C paint   R reset",10,Color("#eef0e7"))
 	ui_label(root,Vector2(9,222),"T: car   M: track   G: drive",9,Color("#a3bacd"))
 	var panel := ColorRect.new()
