@@ -189,10 +189,15 @@ func _physics_process(delta: float) -> void:
 						omega[i] = 0.0
 					var slip: float = (omega[i]*RADIUS-longitudinal)/maxf(absf(longitudinal),3.0)
 					var angle: float = atan2(lateral,maxf(absf(longitudinal),2.5))
-					var demand := Vector2(slip*8.0,-angle*5.0)
-					var magnitude: float = demand.length()
-					var response: float = tanh(magnitude)*lerpf(1.0,0.88,clampf((magnitude-1.4)/4.0,0.0,1.0))
-					var tire := demand.normalized()*capacity*response
+					# Saturate each slip component before combining them, so wheelspin
+					# cannot overwhelm lateral friction at extreme sideslip.
+					var demand := Vector2(tanh(slip*8.0),-tanh(angle*5.0))
+					var tire := demand.limit_length(1.0)*capacity
+					var slide_ratio: float = smoothstep(0.20,0.85,absf(angle))
+					var sliding := Vector2(0.0,-signf(lateral)*minf(absf(lateral)/2.0,1.0)*capacity*0.88)
+					# At large slip angles reserve most traction for opposing lateral motion.
+					tire = tire.lerp(sliding,slide_ratio*0.85)
+					tire = tire.limit_length(capacity)
 					if locked:
 						var slide := Vector2(-longitudinal,-lateral)
 						tire = slide.normalized()*capacity*0.78*minf(slide.length()/2.0,1.0)
