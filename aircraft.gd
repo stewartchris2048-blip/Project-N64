@@ -5,6 +5,9 @@ var velocity := Vector3.ZERO
 var throttle: float = 0.0
 var pitch: float = 0.0
 var bank: float = 0.0
+var roll_rate: float = 0.0
+var pitch_rate: float = 0.0
+var total_roll: float = 0.0
 var heading: float = 0.0
 var flap_index: int = 0
 var on_ground: bool = true
@@ -22,7 +25,7 @@ var test_controls: Dictionary = {}
 func material(c: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = c
-	m.roughness = 0.8
+	m.roughness = 0.48
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	return m
 
@@ -52,25 +55,46 @@ func shape(parent: Node3D, points: PackedVector3Array, faces: Array, m: Material
 func loft(parent: Node3D, sections: Array, m: Material) -> void:
 	var points := PackedVector3Array()
 	var faces: Array = []
+	const SIDES: int = 20
 	for section in sections:
-		for i in range(8):
-			var a: float = TAU*float(i)/8.0
+		for i in range(SIDES):
+			var a: float = TAU*float(i)/float(SIDES)
 			points.append(Vector3(cos(a)*float(section[1]),float(section[3])+sin(a)*float(section[2]),float(section[0])))
-	for s in range(sections.size()-1):
-		for i in range(8):
-			var j: int = (i+1)%8
-			faces.append([s*8+i,s*8+j,(s+1)*8+j,(s+1)*8+i])
-	faces.append([7,6,5,4,3,2,1,0])
-	var end: int = (sections.size()-1)*8
-	faces.append([end,end+1,end+2,end+3,end+4,end+5,end+6,end+7])
+		for s in range(sections.size()-1):
+		for i in range(SIDES):
+			var j: int = (i+1)%SIDES
+			faces.append([s*SIDES+i,s*SIDES+j,(s+1)*SIDES+j,(s+1)*SIDES+i])
+	var front: Array = []
+	var rear: Array = []
+	for i in range(SIDES):
+		front.append(SIDES-1-i)
+		rear.append((sections.size()-1)*SIDES+i)
+	faces.append(front)
+	faces.append(rear)
 	shape(parent,points,faces,m)
 
 func wing(parent: Node3D, side: float, root_x: float, tip_x: float, root_z: float, tip_z: float, root_chord: float, tip_chord: float, y: float, thickness: float, m: Material) -> void:
-	var pts := PackedVector3Array([
-		Vector3(root_x*side,y,root_z),Vector3(tip_x*side,y+0.05,tip_z),
-		Vector3(tip_x*side,y+0.05,tip_z+tip_chord),Vector3(root_x*side,y,root_z+root_chord),
-		Vector3(root_x*side,y+thickness,root_z+root_chord*0.32),Vector3(tip_x*side,y+thickness+0.05,tip_z+tip_chord*0.32)])
-	shape(parent,pts,[[0,1,5,4],[4,5,2,3],[0,3,2,1],[0,4,3],[1,2,5]],m)
+	# Rounded leading edge and tapered trailing edge using a multi-section airfoil.
+	var profile: Array[Vector2] = [Vector2(0.0,0.0),Vector2(0.035,0.38),Vector2(0.14,0.86),Vector2(0.32,1.0),Vector2(0.62,0.66),Vector2(1.0,0.0),Vector2(0.62,-0.20),Vector2(0.28,-0.36),Vector2(0.08,-0.23)]
+	var pts := PackedVector3Array()
+	var faces: Array = []
+	for station in range(4):
+		var t: float = float(station)/3.0
+		for v in profile:
+			pts.append(Vector3(lerpf(root_x,tip_x,t)*side,y+t*0.05+v.y*thickness*(1.0-t*0.25),lerpf(root_z,tip_z,t)+v.x*lerpf(root_chord,tip_chord,t)))
+	var n: int = profile.size()
+	for station in range(3):
+		for i in range(n):
+			var j: int = (i+1)%n
+			faces.append([station*n+i,station*n+j,(station+1)*n+j,(station+1)*n+i])
+	var cap_a: Array = []
+	var cap_b: Array = []
+	for i in range(n):
+		cap_a.append(n-1-i)
+		cap_b.append(3*n+i)
+	faces.append(cap_a)
+	faces.append(cap_b)
+	shape(parent,pts,faces,m)
 
 func strut(a: Vector3,b: Vector3,m: Material) -> void:
 	var n := box(exterior,(a+b)*0.5,Vector3(0.075,0.075,a.distance_to(b)),m)
@@ -82,7 +106,7 @@ func wheel_at(pos: Vector3, radius: float, m: Material, hub: Material) -> void:
 		mesh.top_radius = radius if i==0 else radius*0.48
 		mesh.bottom_radius = mesh.top_radius
 		mesh.height = 0.17 if i==0 else 0.18
-		mesh.radial_segments = 12
+		mesh.radial_segments = 24
 		var n := MeshInstance3D.new()
 		n.mesh = mesh
 		n.material_override = m if i==0 else hub
@@ -102,9 +126,13 @@ func build_model() -> void:
 	var glass := material(Color("#385c73"))
 	var dark := material(Color("#252c32"))
 	var metal := material(Color("#a5a9a6"))
-	loft(exterior,[[-2.10,0.27,0.26,0.02],[-1.70,0.43,0.39,0.04],[-0.85,0.58,0.55,0.10],[0.65,0.57,0.55,0.10],[1.3,0.40,0.38,0.04],[3.05,0.12,0.14,0.12]],cream)
+	loft(exterior,[[-2.10,0.27,0.26,0.02],[-1.99,0.34,0.31,0.02],[-1.70,0.43,0.39,0.04],[-1.30,0.49,0.43,0.06],[-0.85,0.58,0.55,0.10],[-0.38,0.59,0.57,0.10],[0.65,0.57,0.55,0.10],[0.98,0.49,0.44,0.08],[1.3,0.40,0.38,0.04],[2.05,0.25,0.25,0.09],[2.7,0.16,0.18,0.11],[3.05,0.12,0.14,0.12]],cream)
 	for s in [-1.0,1.0]:
-		box(exterior,Vector3(s*0.55,0.25,-0.25),Vector3(0.035,0.45,1.30),glass)
+		box(exterior,Vector3(s*0.553,0.25,-0.46),Vector3(0.035,0.38,0.76),glass)
+		box(exterior,Vector3(s*0.55,0.24,0.26),Vector3(0.035,0.34,0.57),glass)
+		box(exterior,Vector3(s*0.58,-0.02,0.17),Vector3(0.025,0.035,0.17),metal)
+		box(exterior,Vector3(s*0.51,-0.14,-1.45),Vector3(0.025,0.055,0.34),dark)
+		box(exterior,Vector3(s*5.45,0.78,-0.39),Vector3(0.11,0.12,0.28),material(Color("#c83f39") if s<0.0 else Color("#42a96e")))
 		box(exterior,Vector3(s*0.55,-0.14,-0.12),Vector3(0.04,0.10,1.55),blue)
 		wing(exterior,s,0.12,5.45,-0.92,-0.62,1.55,1.04,0.72,0.14,cream)
 		wing(exterior,s,5.12,5.45,-0.63,-0.62,1.10,1.04,0.74,0.15,blue)
@@ -146,8 +174,8 @@ func build_model() -> void:
 	var spinner := SphereMesh.new()
 	spinner.radius = 0.16
 	spinner.height = 0.32
-	spinner.radial_segments = 12
-	spinner.rings = 6
+	spinner.radial_segments = 24
+	spinner.rings = 12
 	var nose := MeshInstance3D.new()
 	nose.mesh = spinner
 	nose.material_override = metal
@@ -159,6 +187,9 @@ func reset(airborne: bool = false) -> void:
 	velocity = Vector3.ZERO
 	pitch = 0.0
 	bank = 0.0
+	roll_rate = 0.0
+	pitch_rate = 0.0
+	total_roll = 0.0
 	heading = 0.0
 	throttle = 0.0
 	flap_index = 0
@@ -211,16 +242,23 @@ func _physics_process(delta: float) -> void:
 	var speed: float = velocity.length()
 	var authority: float = smoothstep(8.0,30.0,speed)
 	if on_ground:
-		heading += (input.z+input.y*0.55)*delta*0.65*authority
+		heading += (input.z+input.y*0.55)*delta*0.65*smoothstep(0.5,12.0,speed)
 		pitch = clampf(pitch+input.x*delta*0.55*authority,0.0,deg_to_rad(12.0))
 		if absf(input.x)<0.01:
 			pitch = move_toward(pitch,0.0,delta*0.30)
 		bank = move_toward(bank,0.0,delta*2.0)
+		roll_rate = 0.0
+		pitch_rate = 0.0
 	else:
-		pitch = clampf(pitch+input.x*delta*0.70*authority,-1.05,1.05)
-		bank = clampf(bank+input.y*delta*1.18*authority,-1.40,1.40)
-		heading += (sin(bank)*0.42+input.z*0.24)*authority*delta
-		if speed<24.0:
+		# Smooth angular response, with unlimited bank rotation.
+		roll_rate = lerpf(roll_rate,input.y*1.45*authority,1.0-exp(-delta*5.0))
+		pitch_rate = lerpf(pitch_rate,input.x*0.70*authority,1.0-exp(-delta*6.0))
+		var roll_step: float = roll_rate*delta
+		total_roll += roll_step
+		bank = wrapf(bank+roll_step,-PI,PI)
+		pitch = clampf(pitch+pitch_rate*delta*cos(bank),-1.05,1.05)
+		heading += (sin(bank)*0.42+input.z*0.24+sin(bank)*pitch_rate)*authority*delta
+		if speed<24.0 and absf(bank)<1.2:
 			pitch = move_toward(pitch,-0.12,delta*0.35)
 	heading = wrapf(heading,-PI,PI)
 	update_basis()
@@ -233,7 +271,8 @@ func _physics_process(delta: float) -> void:
 	stalled = not on_ground and (stall_amount>0.5 or speed<23.0)
 	var flap: float = float(flap_index)*0.5
 	var lift_coefficient: float = clampf(0.32+aoa*4.5+flap*0.30,-1.1,1.65)*lerpf(1.0,0.38,stall_amount)
-	var pressure: float = 0.5*1.15*speed*speed
+	var density_scale: float = exp(-maxf(position.y,0.0)/8500.0)
+	var pressure: float = 0.5*1.15*density_scale*speed*speed
 	var lift_direction: Vector3 = up
 	if speed>0.1:
 		lift_direction = (up-velocity.normalized()*up.dot(velocity.normalized())).normalized()
@@ -245,7 +284,7 @@ func _physics_process(delta: float) -> void:
 		force -= right*clampf(velocity.dot(right)*520.0,-5000.0,5000.0)
 	if on_ground:
 		var ground_forward := Vector3(forward.x,0,forward.z).normalized()
-		var ground_right := Vector3(ground_forward.z,0,-ground_forward.x)
+		var ground_right := ground_forward.cross(Vector3.UP)
 		force -= ground_right*velocity.dot(ground_right)*2000.0
 		var rolling: float = velocity.dot(ground_forward)
 		force -= ground_forward*clampf(rolling*400.0,-(3500.0 if brake else 105.0),(3500.0 if brake else 105.0))
@@ -255,6 +294,8 @@ func _physics_process(delta: float) -> void:
 		position.y = GROUND_HEIGHT
 		velocity.y = maxf(velocity.y,0.0)
 		on_ground = true
+		bank = 0.0
+		pitch = clampf(pitch,0.0,0.20)
 		if velocity.length()<0.35 and throttle<0.02:
 			velocity = Vector3.ZERO
 	elif position.y>GROUND_HEIGHT+0.08:

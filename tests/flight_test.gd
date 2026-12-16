@@ -29,6 +29,12 @@ func run() -> void:
 	check(absf(float(plane.get("bank")))>0.15,"Roll control")
 	check(plane.position.is_finite(),"Finite flight state")
 	check(plane.position.y>100.0,"Airborne state")
+	plane.call("reset",true)
+	plane.position.y = 600.0
+	plane.set("test_controls",{"throttle":0.65,"roll":1.0})
+	await frames(450)
+	check(absf(float(plane.get("total_roll")))>TAU,"Unlimited roll completes full rotation")
+	check(plane.position.is_finite(),"Finite state during full roll")
 	plane.call("reset",false)
 	check(bool(plane.get("on_ground")),"Runway reset")
 	print("Flight regression failures: ",failures)
