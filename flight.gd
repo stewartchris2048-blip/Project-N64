@@ -1,5 +1,6 @@
 extends Node3D
 const AIRCRAFT = preload("res://aircraft.gd")
+const AIRLINER = preload("res://airliner.gd")
 var plane: Node3D
 var chase: Camera3D
 var cockpit: Camera3D
@@ -9,6 +10,16 @@ var hud: Label
 var status: Label
 var pad_last: Dictionary = {}
 var needles: Array[Node3D] = []
+var jet_displays: Array[Label3D] = []
+var selected_aircraft: int = 0
+var selecting: bool = true
+var zoom: float = 1.0
+var hud_layer: CanvasLayer
+var menu_layer: CanvasLayer
+var choice_label: Label
+var systems_label: Label
+var controls_label: Label
+var camera_snap: bool = true
 
 func mat(c: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -48,10 +59,141 @@ func box(parent: Node3D, pos: Vector3, size: Vector3, m: Material) -> MeshInstan
 
 func _ready() -> void:
 	build_world()
-	plane = AIRCRAFT.new()
+	spawn_aircraft()
+	build_hud()
+	build_selector()
+	update_menu()
+
+func spawn_aircraft() -> void:
+	if is_instance_valid(chase):
+		remove_child(chase)
+		chase.queue_free()
+	if is_instance_valid(plane):
+		remove_child(plane)
+		plane.queue_free()
+	needles.clear()
+	jet_displays.clear()
+	cockpit_mode = false
+	zoom = 1.0
+	plane = AIRLINER.new() if selected_aircraft==1 else AIRCRAFT.new()
 	add_child(plane)
 	build_cameras()
-	build_hud()
+	plane.set_physics_process(not selecting)
+	camera_snap = true
+
+func choose_aircraft(index: int) -> void:
+	selected_aircraft = posmod(index,2)
+	spawn_aircraft()
+	update_menu()
+
+func reset_flight(airborne: bool = false) -> void:
+	plane.call("reset",airborne)
+	camera_snap = true
+
+func start_flight() -> void:
+	selecting = false
+	menu_layer.visible = false
+	hud_layer.visible = true
+	reset_flight(false)
+	plane.set_physics_process(true)
+	var audio: AudioStreamPlayer = plane.get("engine_audio")
+	if audio!=null and not audio.playing:
+		audio.play()
+
+func open_selector() -> void:
+	selecting = true
+	spawn_aircraft()
+	update_menu()
+
+func update_menu() -> void:
+	if not selecting:
+		return
+	plane.set_physics_process(false)
+	var audio: AudioStreamPlayer = plane.get("engine_audio")
+	if audio!=null:
+		audio.stop()
+	plane.position = Vector3(60,float(plane.get("ground_height")),-165)
+	plane.rotation.y = -0.55
+	choice_label.text = "737-800  /  TWIN JET" if selected_aircraft==1 else "C172  /  LIGHT PROPELLER"
+	hud_layer.visible = false
+	menu_layer.visible = true
+	camera_snap = true
+
+func build_selector() -> void:
+	menu_layer = CanvasLayer.new()
+	menu_layer.layer = 5
+	add_child(menu_layer)
+	panel(menu_layer,Vector2(12,12),Vector2(230,55))
+	label(menu_layer,Vector2(20,16),"AIRCRAFT SELECTION",12)
+	choice_label = label(menu_layer,Vector2(20,34),"",15)
+	panel(menu_layer,Vector2(12,300),Vector2(616,48))
+	var previous := Button.new()
+	previous.text = "<  C172"
+	previous.position = Vector2(20,306)
+	previous.size = Vector2(125,34)
+	previous.pressed.connect(func(): choose_aircraft(0))
+	menu_layer.add_child(previous)
+	var next := Button.new()
+	next.text = "737-800  >"
+	next.position = Vector2(152,306)
+	next.size = Vector2(125,34)
+	next.pressed.connect(func(): choose_aircraft(1))
+	menu_layer.add_child(next)
+	label(menu_layer,Vector2(290,309),"1/2 or D-pad to choose",11)
+	label(menu_layer,Vector2(290,324),"Enter / Start to fly",11)
+	var launch := Button.new()
+	launch.text = "FLY"
+	launch.position = Vector2(505,306)
+	launch.size = Vector2(115,34)
+	launch.pressed.connect(start_flight)
+	menu_layer.add_child(launch)
+
+
+# Partition pavement into disjoint rectangles, avoiding coplanar intersections.
+func pavement(rects: Array[Rect2], mats: Array[Material]) -> void:
+	var xs: Array[float] = []
+	var zs: Array[float] = []
+	for r in rects:
+		for x in [r.position.x,r.end.x]:
+			if not xs.has(x):
+				xs.append(x)
+		for z in [r.position.y,r.end.y]:
+			if not zs.has(z):
+				zs.append(z)
+	xs.sort()
+	zs.sort()
+	var surfaces: Array[SurfaceTool] = []
+	for m in mats:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		st.set_material(m)
+		surfaces.append(st)
+	var counts: Array[int] = []
+	counts.resize(mats.size())
+	counts.fill(0)
+	for i in range(xs.size()-1):
+		for j in range(zs.size()-1):
+			var center := Vector2((xs[i]+xs[i+1])*0.5,(zs[j]+zs[j+1])*0.5)
+			var chosen: int = -1
+			for k in range(rects.size()):
+				if rects[k].has_point(center):
+					chosen = k
+			if chosen<0:
+				continue
+			var a := Vector3(xs[i],0.0,zs[j])
+			var b := Vector3(xs[i+1],0.0,zs[j])
+			var c := Vector3(xs[i+1],0.0,zs[j+1])
+			var d := Vector3(xs[i],0.0,zs[j+1])
+			for v in [a,b,c,a,c,d]:
+				surfaces[chosen].set_normal(Vector3.UP)
+				surfaces[chosen].add_vertex(v)
+			counts[chosen] += 1
+	for i in range(surfaces.size()):
+		if counts[i]==0:
+			continue
+		var node := MeshInstance3D.new()
+		node.mesh = surfaces[i].commit()
+		add_child(node)
 
 func build_world() -> void:
 	var world := WorldEnvironment.new()
@@ -76,6 +218,8 @@ func build_world() -> void:
 	var field := textured(Color("#939d67"),0.09,0.26)
 	var asphalt := textured(Color("#575b60"),0.30,0.20)
 	var concrete := textured(Color("#a2a39b"),0.20,0.18)
+	asphalt.cull_mode = BaseMaterial3D.CULL_DISABLED
+	concrete.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var white := mat(Color("#ece9d9"))
 	var roof := mat(Color("#555f64"))
 	var forest := mat(Color("#3f6848"))
@@ -83,19 +227,23 @@ func build_world() -> void:
 	var yellow := mat(Color("#e9bc55"))
 	var dark := mat(Color("#31383d"))
 	box(self,Vector3(0,-1.2,0),Vector3(16000,1,16000),water)
-	box(self,Vector3(-130,-0.52,0),Vector3(3700,1,4500),grass)
-	box(self,Vector3(0,-0.01,-500),Vector3(30,0.02,1000),asphalt)
+	box(self,Vector3(-130,-0.72,-650),Vector3(4400,1,5600),grass)
+	var rects: Array[Rect2] = [
+		Rect2(25,-410,175,360),
+		Rect2(48,-2250,18,2140),
+		Rect2(15,-175,55,18),
+		Rect2(15,-900,55,18),
+		Rect2(15,-2210,55,18),
+		Rect2(-22.5,-2400,45,2400)]
+	var materials: Array[Material] = [concrete,asphalt,asphalt,asphalt,asphalt,asphalt]
+	pavement(rects,materials)
 	for side in [-1.0,1.0]:
-		box(self,Vector3(side*14.5,0.012,-500),Vector3(0.24,0.02,990),white)
-	for i in range(25):
-		box(self,Vector3(0,0.012,-40.0-float(i)*38.0),Vector3(0.65,0.02,15),white)
-	for end in [-12.0,-988.0]:
-		for i in range(8):
-			box(self,Vector3(-11.0+float(i)*3.0,0.013,end),Vector3(1.5,0.02,9),white)
-	box(self,Vector3(65,0.0,-160),Vector3(85,0.025,150),concrete)
-	box(self,Vector3(32,0.0,-160),Vector3(42,0.025,13),asphalt)
-	box(self,Vector3(55,0.0,-500),Vector3(10,0.025,670),asphalt)
-	box(self,Vector3(26,0.0,-800),Vector3(48,0.025,10),asphalt)
+		box(self,Vector3(side*21.9,0.055,-1200),Vector3(0.28,0.02,2390),white)
+	for i in range(58):
+		box(self,Vector3(0,0.055,-45.0-float(i)*40.0),Vector3(0.75,0.02,16),white)
+	for end in [-15.0,-2385.0]:
+		for i in range(12):
+			box(self,Vector3(-19.25+float(i)*3.5,0.06,end),Vector3(1.65,0.02,11),white)
 	for i in range(4):
 		var p := Vector3(91,5.5,-105.0-float(i)*33.0)
 		box(self,p,Vector3(18,11,25),concrete)
@@ -110,23 +258,27 @@ func build_world() -> void:
 	box(self,Vector3(110,17.5,-25),Vector3(11.1,2.5,11.1),glass)
 	box(self,Vector3(110,19.4,-25),Vector3(12,0.4,12),roof)
 	box(self,Vector3(110,21,-25),Vector3(0.12,3,0.12),dark)
-	box(self,Vector3(55,0.028,-500),Vector3(0.16,0.015,670),yellow)
-	for i in range(25):
+	box(self,Vector3(57,0.075,-1180),Vector3(0.20,0.015,2080),yellow)
+	for i in range(59):
 		for s in [-1.0,1.0]:
-			box(self,Vector3(s*15.7,0.07,-20.0-float(i)*40.0),Vector3(0.18,0.14,0.18),white)
+			box(self,Vector3(s*23.1,0.07,-20.0-float(i)*40.0),Vector3(0.18,0.14,0.18),white)
 	for i in range(6):
-		box(self,Vector3(40.0+float(i)*7.0,0.030,-125),Vector3(0.12,0.01,16),yellow)
-		box(self,Vector3(40.0+float(i)*7.0,0.030,-133),Vector3(5.0,0.01,0.12),yellow)
+		box(self,Vector3(40.0+float(i)*7.0,0.10,-125),Vector3(0.12,0.01,16),yellow)
+		box(self,Vector3(40.0+float(i)*7.0,0.10,-133),Vector3(5.0,0.01,0.12),yellow)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 64
-	for i in range(55):
-		var p := Vector3(rng.randf_range(-1700,1700),0,rng.randf_range(-2000,2000))
-		if absf(p.x)<180.0 and p.z>-1150.0 and p.z<150.0:
-			continue
-		box(self,p+Vector3.DOWN*0.012,Vector3(rng.randf_range(70,230),0.01,rng.randf_range(70,250)),field)
+	# Regular non-overlapping farmland tiles, outside the entire airport footprint.
+	for x in range(-8,9):
+		for z in range(-12,8):
+			var p := Vector3(float(x)*230.0,0,float(z)*230.0)
+			if absf(p.x)<345.0 and p.z>-2640.0 and p.z<230.0:
+				continue
+			if rng.randf()>0.29:
+				continue
+			box(self,p+Vector3.DOWN*0.17,Vector3(rng.randf_range(150,220),0.02,rng.randf_range(150,220)),field)
 	for i in range(70):
-		var p := Vector3(rng.randf_range(-1200,1200),0,rng.randf_range(-1600,1600))
-		if absf(p.x)<170.0 and p.z>-1200.0 and p.z<200.0:
+		var p := Vector3(rng.randf_range(-1200,1200),0,rng.randf_range(-2650,1800))
+		if absf(p.x)<260.0 and p.z>-2600.0 and p.z<200.0:
 			continue
 		var mesh := CylinderMesh.new()
 		mesh.top_radius = 0.0
@@ -159,24 +311,29 @@ func build_world() -> void:
 			var height: float = rng.randf_range(4.0,9.0)
 			box(self,Vector3(x,height*0.5,z+22),Vector3(15,height,18),concrete)
 			box(self,Vector3(x,height+0.3,z+22),Vector3(16,0.6,19),roof)
-	box(self,Vector3(720,0.016,800),Vector3(8,0.02,430),asphalt)
+	box(self,Vector3(720,0.10,800),Vector3(8,0.02,430),asphalt)
 
 func build_cameras() -> void:
 	chase = Camera3D.new()
 	chase.fov = 64.0
-	chase.far = 9500.0
+	chase.near = 0.75
+	chase.far = 8000.0
 	add_child(chase)
-	chase.position = plane.global_position+plane.global_basis.z*12.0+Vector3.UP*3.5
+	chase.position = plane.global_position+plane.global_basis.z*float(plane.get("chase_distance"))+Vector3.UP*float(plane.get("chase_height"))
 	chase.look_at(plane.global_position)
 	chase.make_current()
 	cockpit = Camera3D.new()
 	cockpit.position = Vector3(-0.23,0.48,-0.16)
 	cockpit.fov = 81.0
-	cockpit.near = 0.035
-	cockpit.far = 9500.0
+	cockpit.near = 0.12
+	cockpit.far = 8000.0
 	plane.add_child(cockpit)
 	cockpit_geo = Node3D.new()
 	plane.add_child(cockpit_geo)
+	if selected_aircraft==1:
+		build_jet_cockpit()
+		cockpit_geo.visible = false
+		return
 	var dark := mat(Color("#252a30"))
 	var trim := mat(Color("#d8d6c8"))
 	box(cockpit_geo,Vector3(0,0.09,-0.76),Vector3(1.08,0.26,0.52),dark)
@@ -217,6 +374,32 @@ func build_cameras() -> void:
 	cockpit_geo.add_child(yoke_instance)
 	cockpit_geo.visible = false
 
+func build_jet_cockpit() -> void:
+	cockpit.position = Vector3(-0.58,1.02,-14.4)
+	var dark := mat(Color("#292e35"))
+	var trim := mat(Color("#777d83"))
+	var screen := mat(Color("#183440"))
+	box(cockpit_geo,Vector3(0,0.38,-15.35),Vector3(2.75,0.72,0.55),dark)
+	box(cockpit_geo,Vector3(0,0.81,-15.45),Vector3(2.82,0.12,0.55),trim)
+	box(cockpit_geo,Vector3(0,1.75,-15.1),Vector3(2.65,0.15,1.20),trim)
+	for s in [-1.0,1.0]:
+		box(cockpit_geo,Vector3(s*1.26,1.23,-15.45),Vector3(0.10,1.05,0.13),trim)
+		box(cockpit_geo,Vector3(s*1.35,0.43,-14.3),Vector3(0.13,0.68,1.80),dark)
+	box(cockpit_geo,Vector3(0,1.23,-15.5),Vector3(0.09,1.0,0.12),trim)
+	for i in range(5):
+		var x: float = -1.05+float(i)*0.51
+		box(cockpit_geo,Vector3(x,0.48,-15.065),Vector3(0.46,0.42,0.03),screen)
+		var display := Label3D.new()
+		display.font_size = 24
+		display.pixel_size = 0.006
+		display.modulate = Color("#91d6bf")
+		display.position = Vector3(x,0.48,-15.04)
+		cockpit_geo.add_child(display)
+		jet_displays.append(display)
+	box(cockpit_geo,Vector3(0,0.20,-14.55),Vector3(0.40,0.35,0.85),dark)
+	for s in [-1.0,1.0]:
+		box(cockpit_geo,Vector3(s*0.09,0.43,-14.68),Vector3(0.06,0.22,0.06),trim)
+
 func label(parent: Node, pos: Vector2, value: String, size: int) -> Label:
 	var l := Label.new()
 	l.position = pos
@@ -239,17 +422,21 @@ func panel(parent: Node, pos: Vector2, size: Vector2) -> ColorRect:
 	return bg
 
 func build_hud() -> void:
-	var layer := CanvasLayer.new()
-	add_child(layer)
-	panel(layer,Vector2(12,12),Vector2(218,120))
-	label(layer,Vector2(22,17),"PROJECT N64  /  FLIGHT V0.2.2",12)
-	hud = label(layer,Vector2(22,36),"",15)
-	hud.add_theme_constant_override("line_spacing",1)
-	panel(layer,Vector2(482,12),Vector2(146,32))
-	status = label(layer,Vector2(492,17),"",15)
-	panel(layer,Vector2(12,306),Vector2(616,42))
-	label(layer,Vector2(20,309),"W/S pitch   A/D roll   Q/E yaw   SHIFT/CTRL power",14)
-	label(layer,Vector2(20,327),"SPACE brake   F flaps   C view   R runway   H air",14)
+	hud_layer = CanvasLayer.new()
+	add_child(hud_layer)
+	panel(hud_layer,Vector2(8,8),Vector2(156,86))
+	label(hud_layer,Vector2(14,10),"PROJECT N64  /  V0.3.0",10)
+	hud = label(hud_layer,Vector2(14,24),"",12)
+	hud.add_theme_constant_override("line_spacing",0)
+	panel(hud_layer,Vector2(501,8),Vector2(131,41))
+	status = label(hud_layer,Vector2(507,10),"",12)
+	systems_label = label(hud_layer,Vector2(507,26),"",11)
+	panel(hud_layer,Vector2(8,321),Vector2(624,31))
+	controls_label = label(hud_layer,Vector2(14,322),"W/S pitch  A/D roll  Q/E yaw  Shift/Ctrl power",10)
+	label(hud_layer,Vector2(14,335),"Space brake  F flaps  G gear  B spoilers  C view  +/- zoom  M aircraft",10)
+
+func adjust_zoom(amount: float) -> void:
+	zoom = clampf(zoom+amount,0.55,1.8)
 
 func toggle_view() -> void:
 	cockpit_mode = not cockpit_mode
@@ -264,24 +451,54 @@ func cycle_flaps() -> void:
 	plane.set("flap_index",(int(plane.get("flap_index"))+1)%3)
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed:
+		if event.button_index==MOUSE_BUTTON_WHEEL_UP:
+			adjust_zoom(-0.12)
+		elif event.button_index==MOUSE_BUTTON_WHEEL_DOWN:
+			adjust_zoom(0.12)
 	if event is InputEventKey and event.pressed and not event.echo:
+		if selecting:
+			match event.physical_keycode:
+				KEY_1: choose_aircraft(0)
+				KEY_2: choose_aircraft(1)
+				KEY_LEFT,KEY_RIGHT: choose_aircraft(1-selected_aircraft)
+				KEY_ENTER: start_flight()
+			return
 		match event.physical_keycode:
 			KEY_C: toggle_view()
 			KEY_F: cycle_flaps()
-			KEY_R: plane.call("reset",false)
-			KEY_H: plane.call("reset",true)
+			KEY_G: plane.call("toggle_gear")
+			KEY_B: plane.call("toggle_spoilers")
+			KEY_R: reset_flight(false)
+			KEY_H: reset_flight(true)
+			KEY_M: open_selector()
+			KEY_EQUAL,KEY_KP_ADD: adjust_zoom(-0.12)
+			KEY_MINUS,KEY_KP_SUBTRACT: adjust_zoom(0.12)
 
 func _process(delta: float) -> void:
 	var speed: float = plane.call("speed_mps")
-	var target: Vector3 = plane.global_position+plane.global_basis.z*12.0+Vector3.UP*3.5
+	var distance: float = float(plane.get("chase_distance"))*zoom
+	var height: float = float(plane.get("chase_height"))*zoom
+	var target: Vector3 = plane.global_position+plane.global_basis.z*distance+Vector3.UP*height
+	if selecting:
+		target = plane.global_position+(plane.global_basis.x*0.85-plane.global_basis.z*0.65)*distance+Vector3.UP*height
 	target.y = maxf(target.y,1.6)
-	chase.global_position = chase.global_position.lerp(target,1.0-exp(-delta*4.0))
-	var aim: Vector3 = plane.global_position-plane.global_basis.z*3.0
+	chase.global_position = target if camera_snap else chase.global_position.lerp(target,1.0-exp(-delta*4.0))
+	camera_snap = false
+	cockpit.fov = clampf(81.0*zoom,45.0,100.0)
+	var aim: Vector3 = plane.global_position if selecting else plane.global_position-plane.global_basis.z*distance*0.18
 	if chase.global_position.distance_to(aim)>0.1:
 		chase.look_at(aim,Vector3.UP)
 	var climb: Vector3 = plane.get("velocity")
-	hud.text = "SPD %03d KT\nALT %05d FT\nPWR %03d%%   FLAP %d\nV/S %+05d FPM" % [roundi(speed*1.94384),roundi(maxf(0.0,plane.position.y-1.10)*3.28084),roundi(float(plane.get("throttle"))*100.0),int(plane.get("flap_index")),roundi(climb.y*196.85)]
-	status.text = "STALL" if plane.get("stalled") else ("GROUND" if plane.get("on_ground") else "AIRBORNE")
+	hud.text = "SPD %03d KT\nALT %05d FT\nPWR %03d%%   FLAP %d\nV/S %+05d FPM" % [roundi(speed*1.94384),roundi(maxf(0.0,plane.position.y-float(plane.get("ground_height")))*3.28084),roundi(float(plane.get("throttle"))*100.0),int(plane.get("flap_index")),roundi(climb.y*196.85)]
+	status.text = str(plane.get("aircraft_name"))+" / "+("STALL" if plane.get("stalled") else ("GND" if plane.get("on_ground") else "AIR"))
+	systems_label.text = ("GEAR "+("DN" if plane.get("gear_down") else "UP")+("  SPL" if plane.get("spoilers") else "")) if plane.get("is_jet") else "FIXED GEAR"
+	if jet_displays.size()==5:
+		jet_displays[0].text = "%03d KT" % roundi(speed*1.94384)
+		jet_displays[1].text = "%05d FT" % roundi(plane.position.y*3.28084)
+		jet_displays[2].text = "PWR\n%03d%%" % roundi(float(plane.get("throttle"))*100.0)
+		jet_displays[3].text = "V/S\n%+05d" % roundi(climb.y*196.85)
+		jet_displays[4].text = "FLAP %d" % int(plane.get("flap_index"))
 	status.add_theme_color_override("font_color",Color("#ffbc70") if plane.get("stalled") else Color("#d7f1e3"))
 	if needles.size()==5:
 		needles[0].rotation.z = 2.2-speed*0.055
@@ -292,12 +509,22 @@ func _process(delta: float) -> void:
 	var pads := Input.get_connected_joypads()
 	if not pads.is_empty():
 		var id: int = pads[0]
-		for button in [JOY_BUTTON_Y,JOY_BUTTON_X,JOY_BUTTON_B,JOY_BUTTON_START]:
+		for button in [JOY_BUTTON_Y,JOY_BUTTON_X,JOY_BUTTON_B,JOY_BUTTON_START,JOY_BUTTON_BACK,JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER,JOY_BUTTON_DPAD_UP,JOY_BUTTON_DPAD_DOWN,JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_RIGHT]:
 			var held: bool = Input.is_joy_button_pressed(id,button)
 			if held and not pad_last.get(button,false):
-				match button:
-					JOY_BUTTON_Y: toggle_view()
-					JOY_BUTTON_X: cycle_flaps()
-					JOY_BUTTON_B: plane.call("reset",false)
-					JOY_BUTTON_START: plane.call("reset",true)
+				if selecting:
+					match button:
+						JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_RIGHT: choose_aircraft(1-selected_aircraft)
+						JOY_BUTTON_START: start_flight()
+				else:
+					match button:
+						JOY_BUTTON_Y: toggle_view()
+						JOY_BUTTON_X: cycle_flaps()
+						JOY_BUTTON_B: reset_flight(false)
+						JOY_BUTTON_START: reset_flight(true)
+						JOY_BUTTON_BACK: open_selector()
+						JOY_BUTTON_LEFT_SHOULDER: plane.call("toggle_gear")
+						JOY_BUTTON_RIGHT_SHOULDER: plane.call("toggle_spoilers")
+						JOY_BUTTON_DPAD_UP: adjust_zoom(-0.12)
+						JOY_BUTTON_DPAD_DOWN: adjust_zoom(0.12)
 			pad_last[button] = held

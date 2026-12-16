@@ -1,13 +1,13 @@
 # Project N64: Flight Simulator
 
-A fictionalized civilian flight game, built in Godot 4.5.1 with 640×360 widescreen PS2-inspired graphics. Not a real-world flight training tool.
+Fictional civilian flight game, Godot 4.5.1, 640×360 PS2-inspired visuals. Not a real-world flight training tool.
 
-## v0.2.2
+## v0.3.0
 
-Higher-detail procedural high-wing prop plane, continuous bank rotation, angular response smoothing, textured airport and terrain, separated HUD, arcade aerodynamic forces, runway and coastal scenery, chase and cockpit cameras, game HUD, movable controls and fixed landing gear.
+Selectable C172-inspired prop plane and 737-800-inspired airliner, original procedural models, separate arcade handling profiles, synthetic engine loops, retractable jet gear and spoilers, smaller HUD, camera zoom, airport expansion, disjoint pavement geometry.
 
-Keyboard: W/S pitch, A/D roll, Q/E yaw, Shift/Ctrl throttle, Space ground brake, F flaps, C camera, R runway reset, H airborne practice.
+Keyboard: 1/2 select aircraft, Enter fly, M selector; W/S pitch, A/D roll, Q/E yaw, Shift/Ctrl throttle, Space brake, F flaps, G gear, B spoilers, C camera, +/- or wheel zoom, R reset, H airborne practice.
 
-Controller: left stick pitch/roll, right stick X yaw, RT/LT throttle, A brake, X flaps, Y view, B runway reset, Start airborne practice.
+Controller: D-pad left/right select, Start fly; left stick pitch/roll, right stick X yaw, RT/LT throttle, A brake, X flaps, Y view, LB gear, RB spoilers, D-pad up/down zoom, Back selector, B runway reset, Start airborne practice.
 
-The previous racing project is preserved on the `racing-archive` branch. Terrain and objects are visual only in this first flight prototype; ground contact uses a flat plane. Flight dynamics are simplified and not calibrated to real aircraft.
+Racing archived on `racing-archive`. Terrain and objects are visual only; ground contact uses a flat plane. Flight dynamics and sounds are stylized game approximations.

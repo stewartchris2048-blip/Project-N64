@@ -21,6 +21,60 @@ var rudder: Node3D
 var flaps: Array[Node3D] = []
 var exterior: Node3D
 var test_controls: Dictionary = {}
+# Fictional game handling profiles; not aircraft training data.
+var aircraft_name: String = "C172"
+var is_jet: bool = false
+var ground_height: float = GROUND_HEIGHT
+var chase_distance: float = 12.0
+var chase_height: float = 3.5
+var game_mass: float = 1050.0
+var game_wing: float = 16.2
+var game_thrust: float = 3350.0
+var game_speed_scale: float = 105.0
+var game_control_speed: float = 30.0
+var game_roll: float = 1.45
+var game_pitch: float = 0.70
+var gear_down: bool = true
+var gear_extension: float = 1.0
+var spoilers: bool = false
+var engine_level: float = 0.0
+var engine_audio: AudioStreamPlayer
+var ground_roll: float = 105.0
+var ground_braking: float = 3500.0
+
+func toggle_gear() -> void:
+	if is_jet and not on_ground:
+		gear_down = not gear_down
+
+func toggle_spoilers() -> void:
+	if is_jet:
+		spoilers = not spoilers
+
+func create_engine_audio() -> void:
+	# Original synthetic loop, no external sound assets.
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = 22050
+	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	wav.loop_begin = 0
+	wav.loop_end = 22050
+	var bytes := PackedByteArray()
+	bytes.resize(44100)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 41 if is_jet else 64
+	var filtered: float = 0.0
+	for i in range(22050):
+		var t: float = float(i)/22050.0
+		filtered = lerpf(filtered,rng.randf_range(-1.0,1.0),0.14)
+		var wave: float = (sin(TAU*t*82.0)*0.15+sin(TAU*t*164.0)*0.07+filtered*0.60) if is_jet else (sin(TAU*t*36.0)*0.44+sin(TAU*t*72.0)*0.19+filtered*0.16)
+		bytes.encode_s16(i*2,roundi(wave*15000.0))
+	wav.data = bytes
+	engine_audio = AudioStreamPlayer.new()
+	engine_audio.stream = wav
+	engine_audio.volume_db = -32.0
+	add_child(engine_audio)
+	engine_audio.play()
+
 
 func material(c: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -117,6 +171,7 @@ func wheel_at(pos: Vector3, radius: float, m: Material, hub: Material) -> void:
 func _ready() -> void:
 	build_model()
 	reset(false)
+	create_engine_audio()
 
 func build_model() -> void:
 	exterior = Node3D.new()
@@ -183,7 +238,7 @@ func build_model() -> void:
 	propeller.add_child(nose)
 
 func reset(airborne: bool = false) -> void:
-	position = Vector3(0,GROUND_HEIGHT,-100.0)
+	position = Vector3(0,ground_height,-100.0)
 	velocity = Vector3.ZERO
 	pitch = 0.0
 	bank = 0.0
@@ -195,9 +250,15 @@ func reset(airborne: bool = false) -> void:
 	flap_index = 0
 	on_ground = not airborne
 	stalled = false
+	gear_down = true
+	gear_extension = 1.0
+	spoilers = false
+	engine_level = 0.0
 	if airborne:
 		position = Vector3(0,260,100)
-		velocity = Vector3(0,0,-42)
+		velocity = Vector3(0,0,-(86.0 if is_jet else 42.0))
+		gear_down = not is_jet
+		gear_extension = 0.0 if is_jet else 1.0
 		pitch = deg_to_rad(3.0)
 		throttle = 0.65
 	update_basis()
@@ -240,7 +301,12 @@ func speed_mps() -> float:
 func _physics_process(delta: float) -> void:
 	var input: Vector3 = controls(delta)
 	var speed: float = velocity.length()
-	var authority: float = smoothstep(8.0,30.0,speed)
+	var authority: float = smoothstep(game_control_speed*0.27,game_control_speed,speed)
+	engine_level = lerpf(engine_level,throttle,1.0-exp(-delta*(1.25 if is_jet else 7.0)))
+	gear_extension = move_toward(gear_extension,1.0 if gear_down else 0.0,delta*0.38)
+	if engine_audio!=null:
+		engine_audio.pitch_scale = lerpf(0.70,1.55,engine_level)
+		engine_audio.volume_db = lerpf(-34.0,-17.0,engine_level)
 	if on_ground:
 		heading += (input.z+input.y*0.55)*delta*0.65*smoothstep(0.5,12.0,speed)
 		pitch = clampf(pitch+input.x*delta*0.55*authority,0.0,deg_to_rad(12.0))
@@ -251,14 +317,14 @@ func _physics_process(delta: float) -> void:
 		pitch_rate = 0.0
 	else:
 		# Smooth angular response, with unlimited bank rotation.
-		roll_rate = lerpf(roll_rate,input.y*1.45*authority,1.0-exp(-delta*5.0))
-		pitch_rate = lerpf(pitch_rate,input.x*0.70*authority,1.0-exp(-delta*6.0))
+		roll_rate = lerpf(roll_rate,input.y*game_roll*authority,1.0-exp(-delta*5.0))
+		pitch_rate = lerpf(pitch_rate,input.x*game_pitch*authority,1.0-exp(-delta*6.0))
 		var roll_step: float = roll_rate*delta
 		total_roll += roll_step
 		bank = wrapf(bank+roll_step,-PI,PI)
 		pitch = clampf(pitch+pitch_rate*delta*cos(bank),-1.05,1.05)
 		heading += (sin(bank)*0.42+input.z*0.24+sin(bank)*pitch_rate)*authority*delta
-		if speed<24.0 and absf(bank)<1.2:
+		if speed<game_control_speed*0.8 and absf(bank)<1.2:
 			pitch = move_toward(pitch,-0.12,delta*0.35)
 	heading = wrapf(heading,-PI,PI)
 	update_basis()
@@ -268,7 +334,7 @@ func _physics_process(delta: float) -> void:
 	var forward_speed: float = velocity.dot(forward)
 	var aoa: float = atan2(-velocity.dot(up),maxf(forward_speed,1.0))
 	var stall_amount: float = smoothstep(0.24,0.65,absf(aoa))
-	stalled = not on_ground and (stall_amount>0.5 or speed<23.0)
+	stalled = not on_ground and (stall_amount>0.5 or speed<game_control_speed*0.76)
 	var flap: float = float(flap_index)*0.5
 	var lift_coefficient: float = clampf(0.32+aoa*4.5+flap*0.30,-1.1,1.65)*lerpf(1.0,0.38,stall_amount)
 	var density_scale: float = exp(-maxf(position.y,0.0)/8500.0)
@@ -276,29 +342,32 @@ func _physics_process(delta: float) -> void:
 	var lift_direction: Vector3 = up
 	if speed>0.1:
 		lift_direction = (up-velocity.normalized()*up.dot(velocity.normalized())).normalized()
-	var force: Vector3 = forward*(3350.0*throttle*clampf(1.0-speed/105.0,0.22,1.0))
-	force += Vector3.DOWN*1050.0*9.81
-	force += lift_direction*pressure*16.2*lift_coefficient
+	var force: Vector3 = forward*(game_thrust*(engine_level if is_jet else throttle)*clampf(1.0-speed/game_speed_scale,0.22,1.0))
+	force += Vector3.DOWN*game_mass*9.81
+	var lift_scale: float = 0.62 if spoilers else 1.0
+	force += lift_direction*pressure*game_wing*lift_coefficient*lift_scale
 	if speed>0.01:
-		force -= velocity.normalized()*pressure*16.2*(0.035+0.065*lift_coefficient*lift_coefficient+flap*0.035+stall_amount*0.10)
-		force -= right*clampf(velocity.dot(right)*520.0,-5000.0,5000.0)
+		force -= velocity.normalized()*pressure*game_wing*(0.035+0.065*lift_coefficient*lift_coefficient+flap*0.035+stall_amount*0.10+(0.045*gear_extension if is_jet else 0.0)+(0.12 if spoilers else 0.0))
+		force -= right*clampf(velocity.dot(right)*game_mass*0.495,-game_mass*4.76,game_mass*4.76)
 	if on_ground:
 		var ground_forward := Vector3(forward.x,0,forward.z).normalized()
 		var ground_right := ground_forward.cross(Vector3.UP)
-		force -= ground_right*velocity.dot(ground_right)*2000.0
+		force -= ground_right*velocity.dot(ground_right)*game_mass*1.90
 		var rolling: float = velocity.dot(ground_forward)
-		force -= ground_forward*clampf(rolling*400.0,-(3500.0 if brake else 105.0),(3500.0 if brake else 105.0))
-	velocity += force/1050.0*delta
+		force -= ground_forward*clampf(rolling*game_mass*0.38,-(ground_braking if brake else ground_roll),(ground_braking if brake else ground_roll))
+	velocity += force/game_mass*delta
 	position += velocity*delta
-	if position.y<=GROUND_HEIGHT:
-		position.y = GROUND_HEIGHT
+	if position.y<=ground_height:
+		position.y = ground_height
+		if is_jet:
+			gear_down = true
 		velocity.y = maxf(velocity.y,0.0)
 		on_ground = true
 		bank = 0.0
 		pitch = clampf(pitch,0.0,0.20)
 		if velocity.length()<0.35 and throttle<0.02:
 			velocity = Vector3.ZERO
-	elif position.y>GROUND_HEIGHT+0.08:
+	elif position.y>ground_height+0.08:
 		on_ground = false
 	if position.length()>8500.0 or not position.is_finite():
 		reset(false)
@@ -308,4 +377,5 @@ func _physics_process(delta: float) -> void:
 	rudder.rotation.y = input.z*0.38
 	for f in flaps:
 		f.rotation.x = -flap*0.45
-	propeller.rotation.z = fposmod(propeller.rotation.z+delta*(5.0+throttle*80.0),TAU)
+	if propeller!=null:
+		propeller.rotation.z = fposmod(propeller.rotation.z+delta*(5.0+throttle*80.0),TAU)

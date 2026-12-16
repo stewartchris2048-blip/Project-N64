@@ -1,5 +1,6 @@
 extends SceneTree
 const AIRCRAFT = preload("res://aircraft.gd")
+const AIRLINER = preload("res://airliner.gd")
 var failures: int = 0
 func _initialize() -> void:
 	call_deferred("run")
@@ -37,5 +38,26 @@ func run() -> void:
 	check(plane.position.is_finite(),"Finite state during full roll")
 	plane.call("reset",false)
 	check(bool(plane.get("on_ground")),"Runway reset")
+	plane.queue_free()
+	await process_frame
+	var jet := Node3D.new()
+	jet.set_script(AIRLINER)
+	root.add_child(jet)
+	check(bool(jet.get("is_jet")),"Jet selection profile")
+	check(jet.get("gear_nodes").size()==3,"Three animated gear assemblies")
+	jet.set("test_controls",{"throttle":0.8})
+	await frames(180)
+	check(float(jet.call("speed_mps"))>3.0,"Jet moves under power")
+	jet.call("reset",true)
+	jet.set("test_controls",{"throttle":0.65})
+	jet.call("toggle_gear")
+	await frames(180)
+	check(float(jet.get("gear_extension"))>0.95,"Jet gear extension")
+	jet.call("toggle_gear")
+	jet.call("toggle_spoilers")
+	await frames(180)
+	check(float(jet.get("gear_extension"))<0.05,"Jet gear retraction")
+	check(bool(jet.get("spoilers")),"Jet spoilers")
+	check(jet.position.is_finite(),"Jet flight state finite")
 	print("Flight regression failures: ",failures)
 	quit(0 if failures==0 else 1)
