@@ -1,5 +1,8 @@
 extends "res://airliner.gd"
 # Original compact civilian business jet model and fictional game tuning.
+func model_scene_path() -> String:
+	return "res://AircraftModels/BusinessJet.tscn"
+
 func _ready() -> void:
 	super._ready()
 	aircraft_name = "BIZJET"

@@ -61,6 +61,9 @@ func detail_label(parent: Node3D, pos: Vector3, text_value: String, s: float, co
 	parent.add_child(n)
 
 
+func model_scene_path() -> String:
+	return "res://AircraftModels/"+["TwinProp","RegionalJet","JumboJet","FalconX","DeltaX","AuroraX"][variant]+".tscn"
+
 func _ready() -> void:
 	super._ready()
 	aircraft_name = ["TWIN PROP","REGIONAL","JUMBO","FALCON-X","DELTA-X","AURORA-X"][variant]

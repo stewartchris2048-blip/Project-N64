@@ -4,6 +4,25 @@ var gear_nodes: Array[Node3D] = []
 var spoiler_nodes: Array[Node3D] = []
 var fans: Array[Node3D] = []
 
+func model_scene_path() -> String:
+	return "res://AircraftModels/Airliner737.tscn"
+
+func mark_extra_roles() -> void:
+	for i in range(gear_nodes.size()):
+		tag_model_part(gear_nodes[i],"Gear_%02d" % (i+1))
+	for i in range(spoiler_nodes.size()):
+		tag_model_part(spoiler_nodes[i],"Spoiler_%02d" % (i+1))
+	for i in range(fans.size()):
+		tag_model_part(fans[i],"Fan_%02d" % (i+1))
+
+func bind_extra_role(node: Node3D, role: String) -> void:
+	if role.begins_with("Gear_"):
+		gear_nodes.append(node)
+	elif role.begins_with("Spoiler_"):
+		spoiler_nodes.append(node)
+	elif role.begins_with("Fan_"):
+		fans.append(node)
+
 func _ready() -> void:
 	is_jet = true
 	aircraft_name = "737-800"

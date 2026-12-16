@@ -2,7 +2,7 @@
 
 Fictional civilian flight game, Godot 4.5.1, 640×360 PS2-inspired visuals. Not a real-world flight training tool.
 
-## v0.9.1
+## v0.10.0
 
 Selectable C172-inspired prop plane and 737-800-inspired airliner, original procedural models, separate arcade handling profiles, synthetic engine loops, retractable jet gear and spoilers, smaller HUD, camera zoom, airport expansion, disjoint pavement geometry.
 
@@ -12,38 +12,42 @@ Controller: D-pad left/right select, Start fly; left stick pitch/roll, right sti
 
 Racing archived on `racing-archive`. Terrain and objects are visual only; ground contact uses a flat plane. Flight dynamics and sounds are stylized game approximations.
 
-## v0.9.1
+## v0.10.0
 
 Third aircraft: original Citation-inspired business jet with twin rear engines, T-tail and fictional handling profile. External orbit camera: drag mouse or use arrow keys; V returns to chase. On controller, hold R3 and move right stick to orbit; right-stick rudder is suspended while R3 is held. Aircraft selector supports 1/2/3 and D-pad cycling. 
 
-## v0.9.1
+## v0.10.0
 
 Shared model-bounds ground contact solver, animated-gear clearance, bounce, skid friction, fictional non-graphic damage and reset system. Contact checks cover all three aircraft and varied poses. Flat game ground remains the collision surface; buildings and mountains are still decorative.
 
-## v0.9.1
+## v0.10.0
 
 Stylized independent visual fragments, variable cosmetic mesh sections, bounded ground bounce and flat resting poses, smoke/fire/flash visual effects, and full cleanup on reset. No real-world structural or combustion simulation.
 
-## v0.9.1
+## v0.10.0
 
 Generic arcade debris retains bounded directional visual motion and slows gradually. Initial fragments preserve their positions unless floor correction is needed. Added motion regression checks; no real-world impact calibration.
 
-## v0.9.1
+## v0.10.0
 
 Main visual fuselage stays intact, peripheral cosmetic groups can separate, camera follows the main shell, and the HUD reports bounded arcade slide motion until rest. The motion remains stylized and is not a calibrated aircraft accident model.
 
-## v0.9.1
+## v0.10.0
 
 Eight selectable aircraft, including five original models: twin prop, regional jet, jumbo, fictional unarmed Falcon-X and Delta-X. Expanded world from 16 km to 160 km per side (100x area), with batched scenery and four additional decorative airfields. Flat ground contact remains; terrain and buildings are visual. Arcade settling improvements; not a real accident simulator. 1–8 select aircraft.
 
-## v0.9.1
+## v0.10.0
 
 720p PS3-inspired visual mode, K lightweight fallback, procedural sky, local shadows, 40-sided fuselages, more distinct original aircraft silhouettes and details. Generic arcade ground animation retains planar game motion through transitions and slows over time. Main visual model remains together; no calibrated accident or structural model.
 
-## v0.9.1
+## v0.10.0
 
 Independent local-axis game orientation with continuous pitch and roll, bounded rudder response, gradual runway steering and preserved velocity direction; fictional handling, not real aircraft training. Ninth aircraft: original unarmed Aurora-X cinematic jet. Model surface placement improvements and K graphics toggle. Nine aircraft selectable with 1–9.
 
-## v0.9.1
+## v0.10.0
 
 Flush curved glazing and trim across the fleet, corrected fan and control-surface placement, mesh-vertex visual ground clearance with rear-wheel pose correction, improved mipmap filtering and relative camera tracking. Rendering fixes are intended to reduce ground shimmer and high-speed camera lag; not visually verified. The Aurora-X remains a fictional cinematic design.
+
+## v0.10.0 — Editable aircraft
+
+Open `project.godot` in Godot 4.5.1. Open any of the nine scenes in `res://AircraftModels/` directly in the 3D editor. The exterior is an ordinary PackedScene with individually editable MeshInstance3D parts and animation pivots. Gameplay loads these saved scenes instead of creating aircraft geometry on startup. You can add meshes or move and resize existing meshes; preserve animation pivots and their `aircraft_role` metadata. Keep `rear_wheel` metadata on rear wheel meshes for ground visuals. Imported replacement meshes can be added under the same pivots. To reshape an ArrayMesh at vertex level, use a mesh editor or replace it with an imported model. The explicit migration script only creates missing scenes; it never overwrites your edits. The GitHub build provides a full editable source artifact. The old generator is retained for migration only. The world and cockpit still use the existing runtime procedural construction.

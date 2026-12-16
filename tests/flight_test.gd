@@ -94,6 +94,8 @@ func run() -> void:
 		var selected: Node3D = world.get("plane")
 		check(is_instance_valid(selected) and selected.get("contact_meshes").size()>0,"Aircraft selection model "+str(index))
 		check(float(selected.call("clearance"))>=-0.001,"Aircraft selection floor "+str(index))
+		check(not str(selected.get("loaded_model_path")).is_empty(),"Loads editable scene "+str(index))
+		check(not str(selected.get("exterior").scene_file_path).is_empty(),"Packed scene instance "+str(index))
 		check(selected.get("rear_wheels").size()>=2,"Rear wheel geometry identified "+str(index))
 		selected.call("reset",false)
 		selected.set("pitch",0.20)

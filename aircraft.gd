@@ -62,6 +62,9 @@ var last_clearance: float = 0.0
 const WRECK_EFFECT = preload("res://wreck_effect.gd")
 var wreck: Node3D
 var wreck_variant: int = 0
+# Only the explicit offline baking tool enables this. Normal play loads saved scenes.
+var bake_model_only: bool = false
+var loaded_model_path: String = ""
 
 func gather_contact_meshes(node: Node) -> void:
 	if node is MeshInstance3D:
@@ -306,7 +309,8 @@ func box(parent: Node3D, pos: Vector3, size: Vector3, m: Material) -> MeshInstan
 	n.mesh = mesh
 	n.material_override = m
 	n.position = pos
-	parent.add_child(n)
+	n.name = "Panel"
+	parent.add_child(n,true)
 	return n
 
 func shape(parent: Node3D, points: PackedVector3Array, faces: Array, m: Material) -> void:
@@ -332,7 +336,8 @@ func shape(parent: Node3D, points: PackedVector3Array, faces: Array, m: Material
 	st.generate_normals()
 	var n := MeshInstance3D.new()
 	n.mesh = st.commit()
-	parent.add_child(n)
+	n.name = "ShapedMesh"
+	parent.add_child(n,true)
 
 func loft(parent: Node3D, sections: Array, m: Material) -> void:
 	var points := PackedVector3Array()
@@ -354,6 +359,8 @@ func loft(parent: Node3D, sections: Array, m: Material) -> void:
 	faces.append(front)
 	faces.append(rear)
 	shape(parent,points,faces,m)
+	var section_node: Node = parent.get_child(parent.get_child_count()-1)
+	section_node.name = "Fuselage" if parent==exterior and parent.get_child_count()==1 else "CurvedSection_%03d" % parent.get_child_count()
 
 func wing(parent: Node3D, side: float, root_x: float, tip_x: float, root_z: float, tip_z: float, root_chord: float, tip_chord: float, y: float, thickness: float, m: Material) -> void:
 	# Rounded leading edge and tapered trailing edge using a multi-section airfoil.
@@ -377,6 +384,8 @@ func wing(parent: Node3D, side: float, root_x: float, tip_x: float, root_z: floa
 	faces.append(cap_a)
 	faces.append(cap_b)
 	shape(parent,pts,faces,m)
+	var wing_node: Node = parent.get_child(parent.get_child_count()-1)
+	wing_node.name = ("%sWing_%03d" % ["Left" if side<0.0 else "Right",parent.get_child_count()])
 
 # Flush decorative patches following the original curved mesh.
 func surface_x(sections: Array, z: float, y: float) -> float:
@@ -416,11 +425,13 @@ func skin_panel(parent: Node3D, sections: Array, side: float, y: float, z: float
 	var node := MeshInstance3D.new()
 	node.mesh = st.commit()
 	node.material_override = m
-	parent.add_child(node)
+	node.name = "SkinDetail"
+	parent.add_child(node,true)
 
 func strut(a: Vector3,b: Vector3,m: Material) -> void:
 	var n := box(exterior,(a+b)*0.5,Vector3(0.075,0.075,a.distance_to(b)),m)
 	n.look_at(to_global(b),Vector3.UP)
+	n.name = "Strut_%03d" % exterior.get_child_count()
 
 func wheel_at(pos: Vector3, radius: float, m: Material, hub: Material) -> void:
 	for i in range(2):
@@ -436,13 +447,75 @@ func wheel_at(pos: Vector3, radius: float, m: Material, hub: Material) -> void:
 		n.position = pos
 		if i==0 and pos.z>0.0:
 			n.set_meta("rear_wheel",true)
-		exterior.add_child(n)
+		n.name = "Wheel" if i==0 else "Hub"
+		exterior.add_child(n,true)
+
+func model_scene_path() -> String:
+	return "res://AircraftModels/C172.tscn"
+
+func tag_model_part(node: Node3D, role: String) -> void:
+	if is_instance_valid(node):
+		node.set_meta("aircraft_role",role)
+		node.name = role
+
+func mark_extra_roles() -> void:
+	pass
+
+func bind_extra_role(_node: Node3D, _role: String) -> void:
+	pass
+
+func mark_model_roles() -> void:
+	tag_model_part(propeller,"Propeller")
+	tag_model_part(aileron_l,"LeftAileron")
+	tag_model_part(aileron_r,"RightAileron")
+	tag_model_part(elevator,"Elevator")
+	tag_model_part(rudder,"Rudder")
+	for i in range(flaps.size()):
+		tag_model_part(flaps[i],"Flap_%02d" % (i+1))
+	mark_extra_roles()
+
+func bind_model_roles(node: Node) -> void:
+	if node is Node3D and node.has_meta("aircraft_role"):
+		var part := node as Node3D
+		var role: String = str(node.get_meta("aircraft_role"))
+		match role:
+			"Propeller": propeller = part
+			"LeftAileron": aileron_l = part
+			"RightAileron": aileron_r = part
+			"Elevator": elevator = part
+			"Rudder": rudder = part
+			_:
+				if role.begins_with("Flap_"):
+					flaps.append(part)
+				else:
+					bind_extra_role(part,role)
+	for child in node.get_children():
+		bind_model_roles(child)
 
 func _ready() -> void:
-	build_model()
+	if bake_model_only:
+		build_model()
+		mark_model_roles()
+	else:
+		var path: String = model_scene_path()
+		var saved: PackedScene = load(path) as PackedScene
+		if saved==null:
+			push_error("Missing editable aircraft scene: "+path)
+			exterior = Node3D.new()
+			add_child(exterior)
+			set_physics_process(false)
+			return
+		exterior = saved.instantiate() as Node3D
+		add_child(exterior)
+		bind_model_roles(exterior)
+		loaded_model_path = path
+		if aileron_l==null or aileron_r==null or elevator==null or rudder==null:
+			push_error("Aircraft scene is missing required animation role metadata: "+path)
+			set_physics_process(false)
 	gather_contact_meshes(exterior)
 	reset(false)
-	create_engine_audio()
+	if not bake_model_only:
+		create_engine_audio()
 
 func build_model() -> void:
 	exterior = Node3D.new()
