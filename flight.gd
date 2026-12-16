@@ -242,7 +242,7 @@ func build_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	panel(layer,Vector2(12,12),Vector2(240,142))
-	label(layer,Vector2(22,17),"PROJECT N64  /  FLIGHT V0.2.0",13)
+	label(layer,Vector2(22,17),"PROJECT N64  /  FLIGHT V0.2.1",13)
 	hud = label(layer,Vector2(22,40),"",18)
 	hud.add_theme_constant_override("line_spacing",1)
 	panel(layer,Vector2(440,12),Vector2(188,38))

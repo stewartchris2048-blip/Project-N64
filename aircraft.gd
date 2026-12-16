@@ -60,7 +60,7 @@ func loft(parent: Node3D, sections: Array, m: Material) -> void:
 		for i in range(SIDES):
 			var a: float = TAU*float(i)/float(SIDES)
 			points.append(Vector3(cos(a)*float(section[1]),float(section[3])+sin(a)*float(section[2]),float(section[0])))
-		for s in range(sections.size()-1):
+	for s in range(sections.size()-1):
 		for i in range(SIDES):
 			var j: int = (i+1)%SIDES
 			faces.append([s*SIDES+i,s*SIDES+j,(s+1)*SIDES+j,(s+1)*SIDES+i])
