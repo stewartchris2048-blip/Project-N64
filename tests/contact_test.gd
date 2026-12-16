@@ -37,7 +37,16 @@ func run() -> void:
 		check(bool(plane.get("disabled")),"Game damage state")
 		var effect: Node3D = plane.get("wreck")
 		check(is_instance_valid(effect),"Visual wreck spawned")
-		check(effect.get("pieces").size()>=3,"Multiple independent visual pieces")
+		check(effect.get("pieces").size()>=1,"Visual wreck pieces present")
+		var core: Node3D = effect.get("core")
+		check(is_instance_valid(core),"Main shell remains intact")
+		var original_mesh: Mesh = plane.get("contact_meshes")[0].mesh
+		var found_shell: bool = false
+		for child in core.get_children():
+			if child is MeshInstance3D and child.mesh==original_mesh:
+				found_shell = true
+		check(found_shell,"Original full shell mesh retained")
+		check((effect.get("visual_velocity") as Vector3).length()>0.0,"Visual motion continues on transition")
 		check(not plane.get("exterior").visible,"Intact mesh hidden")
 		var initial_focus: Vector3 = effect.get("focus")
 		for i in range(240):

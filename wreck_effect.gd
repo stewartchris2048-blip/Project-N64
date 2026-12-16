@@ -13,6 +13,8 @@ var flash_material: StandardMaterial3D
 var flash: MeshInstance3D
 var focus: Vector3 = Vector3.ZERO
 var floor_y: float = 0.10
+var core: Node3D
+var visual_velocity: Vector3 = Vector3.ZERO
 
 func color_material(color: Color, glow: bool = false) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -22,66 +24,22 @@ func color_material(color: Color, glow: bool = false) -> StandardMaterial3D:
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	return m
 
-func group_for(point: Vector3, span: float, length: float, count: int) -> int:
-	if absf(point.x)>span*0.18:
-		return count+(0 if point.x<0.0 else 2)+(0 if point.z<0.0 else 1)
-	return clampi(int(floor((point.z/length+0.5)*float(count))),0,count-1)
-
-# Clip a generic mesh polygon against a visual subdivision plane.
-func slice_polygon(poly: Array[Vector3], edge: float, keep_above: bool) -> Array[Vector3]:
-	var result: Array[Vector3] = []
-	if poly.is_empty():
-		return result
-	var a: Vector3 = poly[poly.size()-1]
-	var a_inside: bool = a.z>=edge if keep_above else a.z<=edge
-	for b in poly:
-		var b_inside: bool = b.z>=edge if keep_above else b.z<=edge
-		if a_inside!=b_inside and absf(b.z-a.z)>0.00001:
-			result.append(a.lerp(b,clampf((edge-a.z)/(b.z-a.z),0.0,1.0)))
-		if b_inside:
-			result.append(b)
-		a = b
-		a_inside = b_inside
-	return result
-
-func visual_section(source: MeshInstance3D, low: float, high: float) -> MeshInstance3D:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var triangles: int = 0
-	for surface in range(source.mesh.get_surface_count()):
-		var arrays: Array = source.mesh.surface_get_arrays(surface)
-		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX]!=null else PackedInt32Array()
-		var n: int = indices.size() if not indices.is_empty() else vertices.size()
-		for i in range(0,n-2,3):
-			var poly: Array[Vector3] = []
-			for j in range(3):
-				poly.append(vertices[indices[i+j] if not indices.is_empty() else i+j])
-			poly = slice_polygon(poly,low,true)
-			poly = slice_polygon(poly,high,false)
-			for j in range(1,poly.size()-1):
-				st.add_vertex(poly[0])
-				st.add_vertex(poly[j])
-				st.add_vertex(poly[j+1])
-				triangles += 1
-	if triangles==0:
-		return null
-	st.generate_normals()
-	var result := MeshInstance3D.new()
-	result.mesh = st.commit()
-	result.material_override = source.material_override if source.material_override!=null else source.mesh.surface_get_material(0)
-	return result
+# Keep the main visual shell intact. Only peripheral mesh groups separate.
+func group_for(point: Vector3, span: float) -> int:
+	if absf(point.x)>span*0.25:
+		return 1 if point.x<0.0 else 2
+	return 0
 
 func begin(aircraft: Node3D, sources: Array[MeshInstance3D], span: float, length: float, motion: Vector3, variant: int) -> void:
 	rng.seed = variant
 	focus = aircraft.global_position
 	effect_size = clampf(length*0.13,0.7,4.0)
-	var group_count: int = 3+posmod(variant,2)
+	var group_count: int = 3
 	# Bounded presentation velocity: generic arcade debris, not an impact model.
 	var visual_drift: Vector3 = Vector3(motion.x,0.0,motion.z).limit_length(24.0)
 	var groups: Array[Node3D] = []
 	var source_transforms: Array[Transform3D] = []
-	for i in range(group_count+4):
+	for i in range(group_count):
 		var group := Node3D.new()
 		add_child(group)
 		group.global_transform = aircraft.global_transform
@@ -92,19 +50,8 @@ func begin(aircraft: Node3D, sources: Array[MeshInstance3D], span: float, length
 		var source: MeshInstance3D = sources[i]
 		var relative: Transform3D = source_transforms[i]
 		var bounds: AABB = source.mesh.get_aabb()
-		if i==0 and bounds.size.z>length*0.65:
-			# Cosmetic subdivision of the long mesh into arbitrary visual segments.
-			for j in range(group_count):
-				var lo: float = bounds.position.z+bounds.size.z*float(j)/float(group_count)
-				var hi: float = bounds.position.z+bounds.size.z*float(j+1)/float(group_count)
-				var fragment: MeshInstance3D = visual_section(source,lo,hi)
-				if fragment==null:
-					continue
-				groups[j].add_child(fragment)
-				fragment.transform = relative
-			continue
 		var center: Vector3 = relative*bounds.get_center()
-		var group: Node3D = groups[group_for(center,span,length,group_count)]
+		var group: Node3D = groups[0 if i==0 else group_for(center,span)]
 		var copy := MeshInstance3D.new()
 		copy.mesh = source.mesh
 		copy.material_override = source.material_override
@@ -129,8 +76,13 @@ func begin(aircraft: Node3D, sources: Array[MeshInstance3D], span: float, length
 		bounds.position -= pivot
 		# Bounded artistic separation, independent of the flight parameters.
 		var outward: Vector3 = Vector3(pivot.x,0,pivot.z).normalized()
-		var v: Vector3 = visual_drift*rng.randf_range(0.88,1.0)+aircraft.global_basis*outward*effect_size*0.35+Vector3(rng.randf_range(-0.35,0.35),rng.randf_range(0.2,0.8),rng.randf_range(-0.35,0.35))
-		pieces.append({"node":group,"bounds":bounds,"v":v,"spin":Vector3(rng.randf_range(-1.6,1.6),rng.randf_range(-1.0,1.0),rng.randf_range(-1.6,1.6)),"rest":false})
+		var v: Vector3 = visual_drift if i==0 else visual_drift*rng.randf_range(0.88,1.0)+aircraft.global_basis*outward*effect_size*0.35
+		var spin := Vector3.ZERO if i==0 else Vector3(rng.randf_range(-1.0,1.0),rng.randf_range(-0.6,0.6),rng.randf_range(-1.0,1.0))
+		if i==0:
+			core = group
+			focus = core.global_position
+			visual_velocity = v
+		pieces.append({"node":group,"bounds":bounds,"v":v,"spin":spin,"rest":false})
 		if piece_low(group,bounds)<floor_y:
 			support_piece(group,bounds)
 	setup_effects()
@@ -213,7 +165,11 @@ func step(delta: float) -> void:
 		item["spin"] = spin
 		pieces[i] = item
 		average += node.global_position
-	if not pieces.is_empty():
+		if node==core:
+			visual_velocity = v
+	if is_instance_valid(core):
+		focus = core.global_position
+	elif not pieces.is_empty():
 		focus = average/float(pieces.size())
 	if flash!=null:
 		flash.visible = elapsed<0.32

@@ -203,6 +203,7 @@ func damaged_motion(delta: float) -> void:
 	if is_instance_valid(wreck):
 		update_debris(delta)
 		global_position = wreck.get("focus")
+		velocity = wreck.get("visual_velocity")
 		last_clearance = clearance()
 
 func toggle_gear() -> void:
