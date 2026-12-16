@@ -1,4 +1,4 @@
-# Project N64 — v0.2.0
+# Project N64 — v0.2.1
 
 An original N64-era arcade driving game in development. This first milestone is a car-model inspection garage, not a driving demo.
 
@@ -21,3 +21,5 @@ Expected URL once Pages has been enabled and deployment succeeds:
 https://stewartchris2048-blip.github.io/Project-N64/
 
 Car visuals and browser performance need on-device testing. Roads and driving physics are deliberately deferred.
+
+Web export files use a commit-specific name to prevent stale browser cache mixing builds. The root index is the latest launcher.
