@@ -33,6 +33,7 @@ var camera_label: Label
 var damage_label: Label
 var graphics_high: bool = true
 var sun_light: DirectionalLight3D
+var last_camera_anchor: Vector3 = Vector3.ZERO
 
 func mat(c: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -49,6 +50,8 @@ func textured(c: Color, scale_value: float, amount: float) -> StandardMaterial3D
 	tex.width = 256
 	tex.height = 256
 	tex.seamless = true
+	tex.generate_mipmaps = true
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	tex.noise = noise
 	var ramp := Gradient.new()
 	ramp.set_color(0,Color(1.0-amount,1.0-amount,1.0-amount))
@@ -249,7 +252,9 @@ func build_world() -> void:
 	sun.rotation_degrees = Vector3(-52,-35,0)
 	sun.light_energy = 1.25
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 180.0
+	sun.directional_shadow_max_distance = 100.0
+	sun.shadow_bias = 0.12
+	sun.shadow_normal_bias = 1.0
 	sun_light = sun
 	add_child(sun)
 	var water := mat(Color("#4f8ea6"))
@@ -277,7 +282,7 @@ func build_world() -> void:
 	var materials: Array[Material] = [concrete,asphalt,asphalt,asphalt,asphalt,asphalt]
 	pavement(rects,materials)
 	for side in [-1.0,1.0]:
-		box(self,Vector3(side*21.9,0.055,-1200),Vector3(0.28,0.02,2390),white)
+		box(self,Vector3(side*21.9,0.07,-1200),Vector3(0.28,0.02,2390),white)
 	for i in range(58):
 		box(self,Vector3(0,0.055,-45.0-float(i)*40.0),Vector3(0.75,0.02,16),white)
 	for end in [-15.0,-2385.0]:
@@ -350,7 +355,7 @@ func build_world() -> void:
 			var height: float = rng.randf_range(4.0,9.0)
 			box(self,Vector3(x,height*0.5,z+22),Vector3(15,height,18),concrete)
 			box(self,Vector3(x,height+0.3,z+22),Vector3(16,0.6,19),roof)
-	box(self,Vector3(720,0.10,800),Vector3(8,0.02,430),asphalt)
+	box(self,Vector3(720,0.045,800),Vector3(8,0.02,430),asphalt)
 
 	var region := REGION.new()
 	add_child(region)
@@ -359,8 +364,8 @@ func build_world() -> void:
 func build_cameras() -> void:
 	chase = Camera3D.new()
 	chase.fov = 64.0
-	chase.near = 0.75
-	chase.far = 26000.0
+	chase.near = 1.2
+	chase.far = 16000.0
 	add_child(chase)
 	chase.position = plane.global_position+plane.global_basis.z*float(plane.get("chase_distance"))+Vector3.UP*float(plane.get("chase_height"))
 	chase.look_at(plane.global_position)
@@ -368,8 +373,8 @@ func build_cameras() -> void:
 	cockpit = Camera3D.new()
 	cockpit.position = Vector3(-0.23,0.48,-0.16)
 	cockpit.fov = 81.0
-	cockpit.near = 0.12
-	cockpit.far = 26000.0
+	cockpit.near = 0.18
+	cockpit.far = 12000.0
 	plane.add_child(cockpit)
 	cockpit_geo = Node3D.new()
 	plane.add_child(cockpit_geo)
@@ -479,7 +484,7 @@ func build_hud() -> void:
 	hud_layer.scale = Vector2(2,2)
 	add_child(hud_layer)
 	panel(hud_layer,Vector2(8,8),Vector2(156,86))
-	label(hud_layer,Vector2(14,10),"PROJECT N64  /  V0.9.0",10)
+	label(hud_layer,Vector2(14,10),"PROJECT N64  /  V0.9.1",10)
 	hud = label(hud_layer,Vector2(14,24),"",12)
 	hud.add_theme_constant_override("line_spacing",0)
 	panel(hud_layer,Vector2(491,8),Vector2(141,73))
@@ -613,7 +618,12 @@ func _process(delta: float) -> void:
 		var direction := Vector3(sin(orbit_azimuth)*cos(orbit_elevation),sin(orbit_elevation),cos(orbit_azimuth)*cos(orbit_elevation))
 		target = plane.global_position+direction*distance
 	target.y = maxf(target.y,1.6)
-	chase.global_position = target if camera_snap else chase.global_position.lerp(target,1.0-exp(-delta*4.0))
+	# Follow translation immediately; smooth only the relative camera offset.
+	var anchor: Vector3 = plane.global_position
+	var old_offset: Vector3 = chase.global_position-last_camera_anchor
+	chase.global_position = target if camera_snap else anchor+old_offset.lerp(target-anchor,1.0-exp(-delta*7.0))
+	last_camera_anchor = anchor
+	chase.global_position.y = maxf(chase.global_position.y,1.6)
 	camera_snap = false
 	cockpit.fov = clampf(81.0*zoom,45.0,100.0)
 	var aim: Vector3 = plane.global_position if orbit_mode else plane.global_position-plane.global_basis.z*distance*0.18

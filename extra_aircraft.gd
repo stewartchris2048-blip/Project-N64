@@ -90,7 +90,7 @@ func build_model() -> void:
 	var jet_style: bool = variant>=3
 	var delta_style: bool = variant==4
 	var aurora_style: bool = variant==5
-	var paint := material(Color("#77818c") if aurora_style else (Color("#515c68") if jet_style else Color("#e8e7df")))
+	var paint := material(Color("#8995a2") if aurora_style else (Color("#515c68") if jet_style else Color("#e8e7df")))
 	var accent := material(Color("#343a45") if jet_style else Color(["#9b393b","#285d8d","#285c67"][mini(variant,2)]))
 	var metal := material(Color("#9da5ad"))
 	var glass := material(Color("#273c4b"))
@@ -124,18 +124,15 @@ func build_model() -> void:
 		if not jet_style:
 			for i in range(16 if variant==2 else 13):
 				var z: float = -4.15+float(i)*0.50
-				oval(exterior,Vector3(s*skin_x(sections,z,0.28),0.28,z),Vector3(0.08,0.145,0.118),glass)
+				skin_panel(exterior,sections,s,0.28,z,0.29,0.24,glass,true)
 			if variant==2:
 				for i in range(5):
 					oval(exterior,Vector3(s*0.67,1.04,-5.1+float(i)*0.48),Vector3(0.13,0.10,0.12),glass)
 			for z in [-4.65,4.35]:
-				var door := box(exterior,Vector3(s*skin_x(sections,z,-0.04),-0.04,z),Vector3(0.14,0.70,0.36),metal)
-				box(door,Vector3(s*0.018,0.08,0.09),Vector3(0.025,0.035,0.11),rubber)
-			box(exterior,Vector3(s*(skin_x(sections,0.0,-0.31)-0.035),-0.31,0.0),Vector3(0.10,0.10,7.0),accent)
-			detail_label(exterior,Vector3(s*1.018,0.55,-1.6),["NORTH AIR","REGIONAL","WORLD AIR"][variant],s,Color("#263d50"))
+				skin_panel(exterior,sections,s,-0.04,z,0.70,0.36,metal,true)
+			skin_panel(exterior,sections,s,-0.31,0.0,0.10,7.0,accent)
 		if not jet_style:
-			var wind := oval(exterior,Vector3(s*skin_x(sections,-6.4,0.48),0.48,-6.4),Vector3(0.19,0.24,0.31),glass)
-			wind.rotation.y = -s*0.55
+			skin_panel(exterior,sections,s,0.48,-6.2,0.38,0.75,glass,true)
 		if delta_style:
 			wing(exterior,s,0.15,span,-6.9,4.2,13.4,1.65,wing_y,0.23,paint)
 		elif jet_style:
@@ -153,7 +150,7 @@ func build_model() -> void:
 			var fin := box(exterior,Vector3(s*0.66,0.72,5.85),Vector3(0.16,1.55,1.40),accent)
 			fin.rotation.z = -s*0.28
 		var a := Node3D.new()
-		var a_z: float = 5.50 if delta_style else (3.76 if jet_style else 1.65)
+		var a_z: float = 5.50 if delta_style else (2.87 if jet_style else 1.55)
 		a.position = Vector3(s*span*0.72,wing_y+0.03,a_z)
 		exterior.add_child(a)
 		var surface := box(a,Vector3(0,0,0.04),Vector3(span*0.30,0.10,0.58),accent)
@@ -163,7 +160,7 @@ func build_model() -> void:
 		else:
 			aileron_r = a
 		var flap := Node3D.new()
-		flap.position = Vector3(s*2.1,wing_y,6.10 if delta_style else (4.02 if jet_style else 1.42))
+		flap.position = Vector3(s*2.1,wing_y,5.85 if delta_style else (3.70 if jet_style else 1.35))
 		exterior.add_child(flap)
 		box(flap,Vector3(0,0,0.25),Vector3(2.5,0.08,0.50),paint)
 		flaps.append(flap)
@@ -187,10 +184,11 @@ func build_model() -> void:
 				cylinder_at(pod,Vector3(0,0,1.24),0.25,0.09,metal)
 				box(exterior,Vector3(nx,ny+0.36,nz+0.15),Vector3(0.28,0.85,0.90),metal)
 				var fan := Node3D.new()
-				fan.position.z = -1.55
+				fan.position.z = -1.43
 				pod.add_child(fan)
 				fans.append(fan)
 				if variant==0:
+					cylinder_at(fan,Vector3(0,0,-0.08),0.17,0.22,metal)
 					box(fan,Vector3.ZERO,Vector3(0.11,2.5,0.06),accent)
 					box(fan,Vector3.ZERO,Vector3(2.5,0.11,0.06),accent)
 					prop_nodes.append(fan)
@@ -201,8 +199,8 @@ func build_model() -> void:
 						blade.rotation.z = -angle
 		else:
 			# Purely visual exhaust accents on fictional aircraft.
-			cylinder_at(exterior,Vector3(s*0.36,0.0,7.7),0.28,0.3,rubber)
-		gear_leg(Vector3(s*1.65,-0.22,0.8),false,rubber,metal)
+			cylinder_at(exterior,Vector3(s*0.20,0.18,7.75),0.28,0.3,rubber)
+		gear_leg(Vector3(s*1.25,-0.22,0.8),false,rubber,metal)
 		gear_nodes[gear_nodes.size()-1].scale = Vector3.ONE*0.78
 		box(exterior,Vector3(s*span,wing_y+0.06,4.6 if delta_style else (1.85 if jet_style else 1.55)),Vector3(0.13,0.12,0.20),material(Color("#c64840") if s<0.0 else Color("#49ae72")))
 	rudder = Node3D.new()

@@ -53,6 +53,8 @@ func gear_leg(pos: Vector3, nose: bool, dark: Material, metal: Material) -> void
 		n.rotation.z = PI/2.0
 		n.position = Vector3(side*0.33,-1.57,0)
 		n.material_override = dark
+		if not nose:
+			n.set_meta("rear_wheel",true)
 		pivot.add_child(n)
 
 func build_model() -> void:
@@ -63,17 +65,17 @@ func build_model() -> void:
 	var silver := material(Color("#9da6ad"))
 	var glass := material(Color("#263d4b"))
 	var dark := material(Color("#23292e"))
-	loft(exterior,[[-18.0,0.15,0.18,0.0],[-17.5,0.65,0.68,0.0],[-16.5,1.27,1.32,0.12],[-15.0,1.68,1.75,0.20],[-13.2,1.88,1.93,0.0],[-10.0,1.90,1.95,0.0],[10.5,1.90,1.95,0.0],[13.0,1.65,1.70,0.15],[15.5,1.02,1.08,0.45],[18.1,0.22,0.25,0.72]],cream)
+	var fuselage_sections: Array = [[-18.0,0.15,0.18,0.0],[-17.5,0.65,0.68,0.0],[-16.5,1.27,1.32,0.12],[-15.0,1.68,1.75,0.20],[-13.2,1.88,1.93,0.0],[-10.0,1.90,1.95,0.0],[10.5,1.90,1.95,0.0],[13.0,1.65,1.70,0.15],[15.5,1.02,1.08,0.45],[18.1,0.22,0.25,0.72]]
+	loft(exterior,fuselage_sections,cream)
 	for s in [-1.0,1.0]:
 		# Window band sits outside the skin, with separate glazing and door details.
 		for i in range(33):
 			var z: float = -12.3+float(i)*0.72
-			box(exterior,Vector3(s*1.855,0.54,z),Vector3(0.10,0.36,0.25),glass)
+			skin_panel(exterior,fuselage_sections,s,0.54,z,0.36,0.25,glass,true)
 		for z in [-13.0,11.0]:
-			box(exterior,Vector3(s*1.91,0.02,z),Vector3(0.025,1.45,0.78),silver)
-		box(exterior,Vector3(s*1.80,-0.64,-0.7),Vector3(0.075,0.25,23.5),blue)
-		var wind := box(exterior,Vector3(s*1.05,0.96,-16.1),Vector3(0.70,0.52,0.12),glass)
-		wind.rotation.y = -s*0.65
+			skin_panel(exterior,fuselage_sections,s,0.02,z,1.45,0.78,silver,true)
+		skin_panel(exterior,fuselage_sections,s,-0.64,-0.7,0.25,23.5,blue)
+		skin_panel(exterior,fuselage_sections,s,0.96,-15.8,0.52,1.0,glass,true)
 		wing(exterior,s,1.35,7.4,-5.4,-2.7,8.1,5.3,-0.75,0.52,silver)
 		wing(exterior,s,7.4,17.2,-2.7,3.8,5.3,1.7,-0.70,0.40,silver)
 		var tip := box(exterior,Vector3(s*17.2,0.36,4.15),Vector3(0.15,1.9,1.2),blue)
@@ -105,7 +107,7 @@ func build_model() -> void:
 		cylinder_at(exterior,Vector3(s*5.25,-1.27,-7.43),1.03,0.12,dark)
 		cylinder_at(exterior,Vector3(s*5.25,-1.27,-4.04),0.78,0.16,dark)
 		var fan := Node3D.new()
-		fan.position = Vector3(s*5.25,-1.27,-7.52)
+		fan.position = Vector3(s*5.25,-1.27,-7.40)
 		exterior.add_child(fan)
 		fans.append(fan)
 		for i in range(10):
@@ -124,7 +126,7 @@ func build_model() -> void:
 	elevator.position = Vector3(0,0.54,15.5)
 	exterior.add_child(elevator)
 	box(elevator,Vector3(0,0,0.34),Vector3(9.5,0.12,0.68),silver)
-	gear_leg(Vector3(0,-0.63,-12.2),true,dark,silver)
+	gear_leg(Vector3(0,-0.73,-12.2),true,dark,silver)
 
 func sync_aircraft_visuals(delta: float) -> void:
 	for i in range(gear_nodes.size()):

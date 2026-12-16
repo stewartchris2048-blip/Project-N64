@@ -49,6 +49,8 @@ const SURFACE_Y: float = 0.075
 const CONTACT_SKIN: float = 0.025
 var contact_meshes: Array[MeshInstance3D] = []
 var contact_bounds: Array[AABB] = []
+var contact_vertices: Array[PackedVector3Array] = []
+var rear_wheels: Array[int] = []
 var damage: float = 0.0
 var disabled: bool = false
 var damage_spin := Vector3.ZERO
@@ -67,6 +69,14 @@ func gather_contact_meshes(node: Node) -> void:
 		if mesh_node.mesh!=null:
 			contact_meshes.append(mesh_node)
 			contact_bounds.append(mesh_node.mesh.get_aabb())
+			var vertices := PackedVector3Array()
+			for surface in range(mesh_node.mesh.get_surface_count()):
+				var arrays: Array = mesh_node.mesh.surface_get_arrays(surface)
+				if arrays[Mesh.ARRAY_VERTEX]!=null:
+					vertices.append_array(arrays[Mesh.ARRAY_VERTEX])
+			contact_vertices.append(vertices)
+			if mesh_node.has_meta("rear_wheel"):
+				rear_wheels.append(contact_meshes.size()-1)
 			if mesh_node.material_override is StandardMaterial3D:
 				var m := mesh_node.material_override as StandardMaterial3D
 				if not scuff_materials.has(m):
@@ -84,19 +94,55 @@ func active_contact(node: Node3D) -> bool:
 		current = current.get_parent() as Node3D
 	return true
 
+func bounds_low(index: int) -> float:
+	var tr: Transform3D = contact_meshes[index].global_transform
+	var bounds: AABB = contact_bounds[index]
+	var center: Vector3 = tr*bounds.get_center()
+	var half: Vector3 = bounds.size*0.5
+	return center.y-absf(tr.basis.x.y)*half.x-absf(tr.basis.y.y)*half.y-absf(tr.basis.z.y)*half.z
+
+func actual_mesh_low(index: int) -> float:
+	var tr: Transform3D = contact_meshes[index].global_transform
+	var axis := Vector3(tr.basis.x.y,tr.basis.y.y,tr.basis.z.y)
+	var minimum: float = INF
+	for point in contact_vertices[index]:
+		minimum = minf(minimum,axis.dot(point))
+	return minimum+tr.origin.y if minimum!=INF else bounds_low(index)
+
 func lowest_surface() -> float:
 	var low: float = INF
 	for i in range(contact_meshes.size()):
-		var mesh_node: MeshInstance3D = contact_meshes[i]
-		if not is_instance_valid(mesh_node) or not active_contact(mesh_node):
+		var node: MeshInstance3D = contact_meshes[i]
+		if not is_instance_valid(node) or not active_contact(node):
 			continue
-		var bounds: AABB = contact_bounds[i]
-		var transform_world: Transform3D = mesh_node.global_transform
-		var center: Vector3 = transform_world*bounds.get_center()
-		var half: Vector3 = bounds.size*0.5
-		var extent_y: float = absf(transform_world.basis.x.y)*half.x+absf(transform_world.basis.y.y)*half.y+absf(transform_world.basis.z.y)*half.z
-		low = minf(low,center.y-extent_y)
+		if bounds_low(i)<low:
+			low = minf(low,actual_mesh_low(i))
 	return low if low!=INF else global_position.y-ground_height
+
+func rear_wheel_surface() -> float:
+	var low: float = INF
+	for i in rear_wheels:
+		if active_contact(contact_meshes[i]):
+			low = minf(low,actual_mesh_low(i))
+	return low
+
+# Visual support pose, based on game model geometry rather than real aircraft data.
+func fit_ground_pose() -> void:
+	if disabled or rear_wheels.is_empty() or (is_jet and gear_extension<0.95):
+		return
+	if pitch>0.0 and rear_wheel_surface()-lowest_surface()>0.045:
+		var lo: float = 0.0
+		var hi: float = pitch
+		for i in range(7):
+			pitch = (lo+hi)*0.5
+			update_basis()
+			if rear_wheel_surface()-lowest_surface()>0.045:
+				hi = pitch
+			else:
+				lo = pitch
+		pitch = lo
+		update_basis()
+	global_position.y += CONTACT_SKIN-clearance()
 
 func clearance() -> float:
 	if is_instance_valid(wreck):
@@ -190,7 +236,10 @@ func solve_ground(was_grounded: bool, delta: float) -> void:
 				# Maintain the selected takeoff attitude while supported.
 				pitch = clampf(pitch,-0.08,deg_to_rad(12.0))
 				update_basis()
-				correct_ground_penetration()
+				if rear_wheels.is_empty() or (is_jet and gear_extension<0.95):
+					correct_ground_penetration()
+				else:
+					fit_ground_pose()
 	else:
 		on_ground = false
 	last_clearance = clearance()
@@ -329,6 +378,46 @@ func wing(parent: Node3D, side: float, root_x: float, tip_x: float, root_z: floa
 	faces.append(cap_b)
 	shape(parent,pts,faces,m)
 
+# Flush decorative patches following the original curved mesh.
+func surface_x(sections: Array, z: float, y: float) -> float:
+	for i in range(sections.size()-1):
+		var a: Array = sections[i]
+		var b: Array = sections[i+1]
+		if z>=float(a[0]) and z<=float(b[0]):
+			var t: float = inverse_lerp(float(a[0]),float(b[0]),z)
+			var rx: float = lerpf(float(a[1]),float(b[1]),t)
+			var ry: float = lerpf(float(a[2]),float(b[2]),t)
+			var cy: float = lerpf(float(a[3]),float(b[3]),t)
+			return rx*sqrt(maxf(0.0,1.0-pow((y-cy)/maxf(ry,0.01),2.0)))
+	return 0.0
+
+func skin_panel(parent: Node3D, sections: Array, side: float, y: float, z: float, height: float, width: float, m: Material, rounded: bool = false) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_material(m)
+	var points := PackedVector3Array()
+	var cols: int = clampi(ceili(width/0.25),4,96)
+	const ROWS: int = 4
+	for r in range(ROWS+1):
+		var fraction: float = float(r)/float(ROWS)
+		var yy: float = y+(fraction-0.5)*height
+		var taper: float = 0.78 if rounded and (r==0 or r==ROWS) else 1.0
+		for c in range(cols+1):
+			var zz: float = z+(float(c)/float(cols)-0.5)*width*taper
+			var xx: float = surface_x(sections,zz,yy)
+			points.append(Vector3(side*(xx+0.012),yy,zz))
+	for r in range(ROWS):
+		for c in range(cols):
+			var i: int = r*(cols+1)+c
+			var j: int = i+cols+1
+			for index in ([i,j,i+1,i+1,j,j+1] if side>0.0 else [i,i+1,j,i+1,j+1,j]):
+				st.add_vertex(points[index])
+	st.generate_normals()
+	var node := MeshInstance3D.new()
+	node.mesh = st.commit()
+	node.material_override = m
+	parent.add_child(node)
+
 func strut(a: Vector3,b: Vector3,m: Material) -> void:
 	var n := box(exterior,(a+b)*0.5,Vector3(0.075,0.075,a.distance_to(b)),m)
 	n.look_at(to_global(b),Vector3.UP)
@@ -345,6 +434,8 @@ func wheel_at(pos: Vector3, radius: float, m: Material, hub: Material) -> void:
 		n.material_override = m if i==0 else hub
 		n.rotation.z = PI/2.0
 		n.position = pos
+		if i==0 and pos.z>0.0:
+			n.set_meta("rear_wheel",true)
 		exterior.add_child(n)
 
 func _ready() -> void:
@@ -361,14 +452,15 @@ func build_model() -> void:
 	var glass := material(Color("#385c73"))
 	var dark := material(Color("#252c32"))
 	var metal := material(Color("#a5a9a6"))
-	loft(exterior,[[-2.10,0.27,0.26,0.02],[-1.99,0.34,0.31,0.02],[-1.70,0.43,0.39,0.04],[-1.30,0.49,0.43,0.06],[-0.85,0.58,0.55,0.10],[-0.38,0.59,0.57,0.10],[0.65,0.57,0.55,0.10],[0.98,0.49,0.44,0.08],[1.3,0.40,0.38,0.04],[2.05,0.25,0.25,0.09],[2.7,0.16,0.18,0.11],[3.05,0.12,0.14,0.12]],cream)
+	var fuselage_sections: Array = [[-2.10,0.27,0.26,0.02],[-1.99,0.34,0.31,0.02],[-1.70,0.43,0.39,0.04],[-1.30,0.49,0.43,0.06],[-0.85,0.58,0.55,0.10],[-0.38,0.59,0.57,0.10],[0.65,0.57,0.55,0.10],[0.98,0.49,0.44,0.08],[1.3,0.40,0.38,0.04],[2.05,0.25,0.25,0.09],[2.7,0.16,0.18,0.11],[3.05,0.12,0.14,0.12]]
+	loft(exterior,fuselage_sections,cream)
 	for s in [-1.0,1.0]:
-		box(exterior,Vector3(s*0.553,0.25,-0.46),Vector3(0.035,0.38,0.76),glass)
-		box(exterior,Vector3(s*0.55,0.24,0.26),Vector3(0.035,0.34,0.57),glass)
-		box(exterior,Vector3(s*0.58,-0.02,0.17),Vector3(0.025,0.035,0.17),metal)
-		box(exterior,Vector3(s*0.51,-0.14,-1.45),Vector3(0.025,0.055,0.34),dark)
+		skin_panel(exterior,fuselage_sections,s,0.25,-0.46,0.38,0.76,glass,true)
+		skin_panel(exterior,fuselage_sections,s,0.24,0.26,0.34,0.57,glass,true)
+		skin_panel(exterior,fuselage_sections,s,-0.02,0.17,0.035,0.17,metal)
+		skin_panel(exterior,fuselage_sections,s,-0.14,-1.45,0.055,0.34,dark)
 		box(exterior,Vector3(s*5.45,0.78,-0.39),Vector3(0.11,0.12,0.28),material(Color("#c83f39") if s<0.0 else Color("#42a96e")))
-		box(exterior,Vector3(s*0.55,-0.14,-0.12),Vector3(0.04,0.10,1.55),blue)
+		skin_panel(exterior,fuselage_sections,s,-0.14,-0.12,0.10,1.55,blue)
 		wing(exterior,s,0.12,5.45,-0.92,-0.62,1.55,1.04,0.72,0.14,cream)
 		wing(exterior,s,5.12,5.45,-0.63,-0.62,1.10,1.04,0.74,0.15,blue)
 		strut(Vector3(s*0.46,-0.19,0.42),Vector3(s*3.20,0.77,-0.28),metal)
@@ -453,6 +545,7 @@ func reset(airborne: bool = false) -> void:
 	sync_aircraft_visuals(0.0)
 	if not airborne:
 		global_position.y += CONTACT_SKIN-clearance()
+		fit_ground_pose()
 	last_clearance = clearance()
 
 func update_basis() -> void:

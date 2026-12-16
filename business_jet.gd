@@ -26,14 +26,14 @@ func build_model() -> void:
 	var metal := material(Color("#a6aeb4"))
 	var glass := material(Color("#263e50"))
 	var rubber := material(Color("#25292c"))
-	loft(exterior,[[-7.8,0.10,0.11,-0.03],[-7.25,0.40,0.45,0.04],[-6.4,0.77,0.82,0.08],[-5.3,0.91,0.96,0.0],[-3.6,0.94,0.99,0.0],[3.8,0.94,0.99,0.0],[5.2,0.74,0.77,0.13],[6.9,0.37,0.40,0.28],[8.0,0.10,0.15,0.45]],ivory)
+	var fuselage_sections: Array = [[-7.8,0.10,0.11,-0.03],[-7.25,0.40,0.45,0.04],[-6.4,0.77,0.82,0.08],[-5.3,0.91,0.96,0.0],[-3.6,0.94,0.99,0.0],[3.8,0.94,0.99,0.0],[5.2,0.74,0.77,0.13],[6.9,0.37,0.40,0.28],[8.0,0.10,0.15,0.45]]
+	loft(exterior,fuselage_sections,ivory)
 	for s in [-1.0,1.0]:
 		for i in range(9):
-			box(exterior,Vector3(s*0.927,0.26,-3.65+float(i)*0.77),Vector3(0.08,0.30,0.34),glass)
-		box(exterior,Vector3(s*0.91,-0.27,0.0),Vector3(0.055,0.12,9.1),charcoal)
-		box(exterior,Vector3(s*0.91,-0.37,0.0),Vector3(0.055,0.055,9.1),gold)
-		var wind := box(exterior,Vector3(s*0.51,0.48,-6.35),Vector3(0.48,0.38,0.09),glass)
-		wind.rotation.y = -s*0.62
+			skin_panel(exterior,fuselage_sections,s,0.26,-3.65+float(i)*0.77,0.30,0.34,glass,true)
+		skin_panel(exterior,fuselage_sections,s,-0.27,0.0,0.12,9.1,charcoal)
+		skin_panel(exterior,fuselage_sections,s,-0.37,0.0,0.055,9.1,gold)
+		skin_panel(exterior,fuselage_sections,s,0.48,-6.1,0.38,0.75,glass,true)
 		wing(exterior,s,0.65,3.8,-2.25,-0.9,3.7,2.5,-0.43,0.23,ivory)
 		wing(exterior,s,3.8,7.55,-0.9,1.3,2.5,0.95,-0.38,0.17,ivory)
 		var tip := box(exterior,Vector3(s*7.53,0.05,1.66),Vector3(0.10,0.75,0.65),charcoal)
@@ -66,7 +66,7 @@ func build_model() -> void:
 		cylinder_at(nacelle,Vector3(0,0,-1.55),0.40,0.06,rubber)
 		cylinder_at(nacelle,Vector3(0,0,1.58),0.27,0.10,rubber)
 		var fan := Node3D.new()
-		fan.position = Vector3(0,0,-1.59)
+		fan.position = Vector3(0,0,-1.48)
 		nacelle.add_child(fan)
 		fans.append(fan)
 		for i in range(8):
