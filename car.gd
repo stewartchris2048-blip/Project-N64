@@ -11,6 +11,8 @@ var amber: StandardMaterial3D
 var palette: Array[Color] = [Color("#245bb4"), Color("#c7cbd0"), Color("#edece6"), Color("#3b294a"), Color("#25292e"), Color("#b92c31")]
 var paint_index: int = 0
 var panel_batches: Dictionary = {}
+var build_static_wheels: bool = true
+var wheel_nodes: Array[Node3D] = []
 
 func mat(c: Color, rough: float = 0.7, metal: float = 0.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -32,9 +34,10 @@ func _ready() -> void:
 	build_body()
 	build_cabin()
 	build_details()
-	for side in [-1.0, 1.0]:
-		for z in [-1.49, 1.175]:
-			build_wheel(side, z)
+	if build_static_wheels:
+		for side in [-1.0, 1.0]:
+			for z in [-1.49, 1.175]:
+				build_wheel(side, z)
 	flush_panels()
 
 func next_paint() -> void:

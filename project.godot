@@ -2,8 +2,8 @@ config_version=5
 
 [application]
 config/name="Project N64"
-config/version="0.7.0"
-run/main_scene="res://showroom.tscn"
+config/version="0.8.0"
+run/main_scene="res://circuit.tscn"
 config/features=PackedStringArray("4.5", "GL Compatibility")
 
 [display]
@@ -21,3 +21,6 @@ textures/default_filters/use_nearest_mipmap_filter=true
 textures/canvas_textures/default_texture_filter=0
 anti_aliasing/quality/msaa_3d=0
 environment/defaults/default_clear_color=Color(0.09, 0.13, 0.18, 1)
+
+[physics]
+common/physics_ticks_per_second=60

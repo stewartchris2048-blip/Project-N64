@@ -1,0 +1,181 @@
+extends RigidBody3D
+# Four independent raycast spring/damper contacts. SI units; front = -Z.
+const RADIUS: float = 0.329
+const REST: float = 0.32
+const SPRING: float = 32000.0
+const DAMPER: float = 4300.0
+const MAX_TRAVEL: float = 0.20
+const OFFSETS: Array[Vector3] = [
+	Vector3(-0.765,0.12,-1.49),Vector3(0.765,0.12,-1.49),
+	Vector3(-0.765,0.12,1.175),Vector3(0.765,0.12,1.175)]
+var steer: float = 0.0
+var throttle: float = 0.0
+var brake: float = 0.0
+var handbrake: bool = false
+var wheel_pivots: Array[Node3D] = []
+var wheel_spins: Array[Node3D] = []
+var compression: Array[float] = [0.0,0.0,0.0,0.0]
+var wheel_angles: Array[float] = [0.0,0.0,0.0,0.0]
+var model: Node3D
+var spawn: Transform3D
+var grounded: int = 0
+
+func _ready() -> void:
+	mass = 1500.0
+	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
+	center_of_mass = Vector3(0,-0.09,-0.10)
+	linear_damp = 0.03
+	angular_damp = 0.35
+	can_sleep = false
+	continuous_cd = true
+	var pm := PhysicsMaterial.new()
+	pm.friction = 0.35
+	pm.bounce = 0.04
+	physics_material_override = pm
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(1.55,0.43,3.80)
+	var col := CollisionShape3D.new()
+	col.shape = shape
+	col.position = Vector3(0,0.03,-0.12)
+	add_child(col)
+	model = preload("res://car.tscn").instantiate()
+	model.set("build_static_wheels",false)
+	model.position.y = -0.54
+	add_child(model)
+	for offset in OFFSETS:
+		make_wheel(offset)
+	spawn = global_transform
+
+func wheel_material(color: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color
+	m.roughness = 0.8
+	return m
+
+func wheel_disc(parent: Node3D, x: float, rad: float, depth: float, color: Color) -> void:
+	var m := CylinderMesh.new()
+	m.top_radius = rad
+	m.bottom_radius = rad
+	m.height = depth
+	m.radial_segments = 16
+	m.rings = 0
+	var n := MeshInstance3D.new()
+	n.mesh = m
+	n.material_override = wheel_material(color)
+	n.rotation.z = PI/2
+	n.position.x = x
+	parent.add_child(n)
+
+func make_wheel(offset: Vector3) -> void:
+	var pivot := Node3D.new()
+	add_child(pivot)
+	pivot.position = offset-Vector3.UP*REST
+	var spin := Node3D.new()
+	pivot.add_child(spin)
+	var side: float = signf(offset.x)
+	wheel_disc(spin,0,RADIUS,0.248,Color("#181a1e"))
+	wheel_disc(spin,side*0.127,0.249,0.020,Color("#a2aab0"))
+	wheel_disc(spin,side*0.140,0.224,0.012,Color("#272c32"))
+	for j in range(6):
+		var a: float = TAU*float(j)/6.0
+		var mesh := BoxMesh.new()
+		mesh.size = Vector3(0.019,0.18,0.045)
+		var spoke := MeshInstance3D.new()
+		spoke.mesh = mesh
+		spoke.material_override = wheel_material(Color("#afb5bb"))
+		spoke.position = Vector3(side*0.151,cos(a)*0.136,sin(a)*0.136)
+		spoke.rotation.x = a
+		spin.add_child(spoke)
+	wheel_disc(spin,side*0.162,0.067,0.021,Color("#a2aab0"))
+	wheel_pivots.append(pivot)
+	wheel_spins.append(spin)
+
+func speed_mps() -> float:
+	return linear_velocity.length()
+
+func reset_car() -> void:
+	global_transform = spawn
+	linear_velocity = Vector3.ZERO
+	angular_velocity = Vector3.ZERO
+	steer = 0.0
+
+func _physics_process(delta: float) -> void:
+	var target: float = float(Input.is_physical_key_pressed(KEY_A))-float(Input.is_physical_key_pressed(KEY_D))
+	throttle = float(Input.is_physical_key_pressed(KEY_W))
+	brake = float(Input.is_physical_key_pressed(KEY_S))
+	handbrake = Input.is_physical_key_pressed(KEY_SPACE)
+	var pads := Input.get_connected_joypads()
+	if not pads.is_empty():
+		var id: int = pads[0]
+		var axis: float = Input.get_joy_axis(id,JOY_AXIS_LEFT_X)
+		if absf(axis)>0.14:
+			target = -axis
+		throttle = maxf(throttle,maxf(0.0,Input.get_joy_axis(id,JOY_AXIS_TRIGGER_RIGHT)))
+		brake = maxf(brake,maxf(0.0,Input.get_joy_axis(id,JOY_AXIS_TRIGGER_LEFT)))
+		handbrake = handbrake or Input.is_joy_button_pressed(id,JOY_BUTTON_A)
+	steer = move_toward(steer,target,delta*3.0)
+	var up: Vector3 = global_basis.y.normalized()
+	var forward: Vector3 = -global_basis.z.normalized()
+	var speed: float = linear_velocity.length()
+	var max_steer: float = lerpf(0.52,0.105,clampf(speed/60.0,0.0,1.0))
+	var drive: float = 8600.0*throttle*clampf(1.0-speed/79.0,0.0,1.0)
+	var space := get_world_3d().direct_space_state
+	grounded = 0
+	for i in range(4):
+		var local: Vector3 = OFFSETS[i]
+		var origin: Vector3 = to_global(local)
+		var query := PhysicsRayQueryParameters3D.create(origin,origin-up*(REST+RADIUS+MAX_TRAVEL))
+		query.exclude = [get_rid()]
+		var hit := space.intersect_ray(query)
+		var travel: float = REST+MAX_TRAVEL
+		if not hit.is_empty():
+			var point: Vector3 = hit["position"]
+			var normal: Vector3 = hit["normal"]
+			if normal.dot(up)>0.45:
+				grounded += 1
+				travel = clampf(origin.distance_to(point)-RADIUS,REST-MAX_TRAVEL,REST+MAX_TRAVEL)
+				var comp: float = REST-travel
+				var arm: Vector3 = point-global_position
+				var contact_velocity: Vector3 = linear_velocity+angular_velocity.cross(arm)
+				var spring_force: float = clampf(SPRING*comp-DAMPER*contact_velocity.dot(up),0.0,16000.0)
+				apply_force(up*spring_force,origin-global_position)
+				var tire_forward: Vector3 = forward.rotated(up,steer*max_steer if i<2 else 0.0)
+				tire_forward = (tire_forward-normal*tire_forward.dot(normal)).normalized()
+				var tire_right: Vector3 = tire_forward.cross(normal).normalized()
+				var longitudinal: float = contact_velocity.dot(tire_forward)
+				var lateral: float = contact_velocity.dot(tire_right)
+				var grip: float = 1.18
+				var collider: Object = hit["collider"]
+				if collider != null and collider.has_meta("grass"):
+					grip = 0.48
+				if handbrake and i>=2:
+					grip *= 0.38
+				var lateral_force: float = -lateral*3900.0
+				var long_force: float = drive*(0.22 if i<2 else 0.28)
+				if brake>0.01:
+					if absf(longitudinal)>0.8 or speed>2.0:
+						long_force -= clampf(longitudinal*6000.0,-4800.0,4800.0)*brake
+					elif throttle<0.01:
+						long_force -= 650.0*brake
+				if handbrake and i>=2:
+					long_force -= clampf(longitudinal*2400.0,-3200.0,3200.0)
+				long_force -= longitudinal*22.0
+				var force := tire_forward*long_force+tire_right*lateral_force
+				force = force.limit_length(spring_force*grip)
+				apply_force(force,arm)
+				wheel_angles[i] -= longitudinal/RADIUS*delta
+		compression[i] = REST-travel
+		wheel_pivots[i].position = local-Vector3.UP*travel
+		wheel_pivots[i].rotation.y = steer*max_steer if i<2 else 0.0
+		wheel_spins[i].rotation.x = wheel_angles[i]
+	if speed>0.1:
+		apply_central_force(-linear_velocity.normalized()*(0.42*speed*speed+45.0))
+	if grounded>0:
+		apply_central_force(-up*minf(speed*speed*0.34,1900.0))
+		# Anti-roll bars oppose left/right compression difference, without faking chassis rotation.
+		for axle in [0,2]:
+			var anti: float = clampf((compression[axle]-compression[axle+1])*6500.0,-1500.0,1500.0)
+			apply_force(up*anti,global_basis*OFFSETS[axle])
+			apply_force(-up*anti,global_basis*OFFSETS[axle+1])
+	if global_position.y < -8.0:
+		reset_car()

@@ -1,4 +1,4 @@
-# Project N64 — v0.7.0
+# Project N64 — v0.8.0
 
 An original N64-era arcade driving game in development. This first milestone is a car-model inspection garage, not a driving demo.
 
@@ -33,3 +33,6 @@ V0.5.0: upturned front lower bumper, shorter lip, sculpted painted rear bumper, 
 V0.6.0: shorten the rear overhang by 0.43 m for the requested stylized silhouette, keeping the 2.665 m wheelbase and front geometry. Overall body length is now approximately 4.17 m rather than stock 4.60 m.
 
 V0.7.0: rear bumper extends approximately 0.12 m, lower edge curves inward, rear fascia uses horizontal contour bands, spoiler has angled thin supports. Wheelbase and front unchanged. Stylized body, not an exact scan.
+
+## v0.8.0 — Coastal Circuit
+First driving prototype: closed paved loop, four-wheel raycast spring/damper suspension, force-limited tire grip, chassis roll and pitch, moving wheels, chase and right-hand-drive cockpit cameras. W throttle, S brake/reverse, A/D steer, Space handbrake, C camera, R reset, G garage. Controller left stick, RT/LT, A handbrake, Y camera, B reset. Speed measured from world velocity in mph. No AI yet. Web Compatibility renderer retained; handling and browser performance require testing.

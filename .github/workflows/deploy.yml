@@ -1,4 +1,4 @@
-name: Project N64 v0.7.0 - Build and Deploy
+name: Project N64 v0.8.0 - Build and Deploy
 
 on:
   push:
@@ -51,7 +51,7 @@ jobs:
           "$HOME/.local/bin/godot" --version
           "$HOME/.local/bin/godot" --headless --path . --editor --import 2>&1 | tee /tmp/import.log
           ! grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/import.log
-          "$HOME/.local/bin/godot" --headless --path . --quit-after 5 2>&1 | tee /tmp/smoke.log
+          "$HOME/.local/bin/godot" --headless --path . --quit-after 120 2>&1 | tee /tmp/smoke.log
           ! grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/smoke.log
       - name: Export Web
         shell: bash

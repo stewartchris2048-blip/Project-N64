@@ -103,9 +103,9 @@ func build_ui() -> void:
 		root.add_child(bar)
 	ui_label(root,Vector2(9,2),"PROJECT N64 / 1999",10,Color("#91aabd"))
 	ui_label(root,Vector2(9,12),"SKYLINE GT-R R34",13,Color("#f0f3ed"))
-	ui_label(root,Vector2(254,10),"V0.7.0",11,Color("#e2ae5f"))
+	ui_label(root,Vector2(254,10),"V0.8.0",11,Color("#e2ae5f"))
 	status = ui_label(root,Vector2(9,209),"A/D orbit   W/S zoom   C paint   R reset",10,Color("#eef0e7"))
-	ui_label(root,Vector2(9,222),"Drag / stick: view  |  Space: auto orbit",9,Color("#a3bacd"))
+	ui_label(root,Vector2(9,222),"Drag: view  |  Space: orbit  |  G: drive",9,Color("#a3bacd"))
 
 func _process(delta: float) -> void:
 	var orbit: float = float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A))
@@ -158,6 +158,7 @@ func update_camera() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode:
+			KEY_G: get_tree().change_scene_to_file("res://circuit.tscn")
 			KEY_C: car.call("next_paint")
 			KEY_R: reset_view()
 			KEY_SPACE: auto_spin = not auto_spin
