@@ -1,9 +1,9 @@
-# Project N64 — v0.1.0
+# Project N64 — v0.2.0
 
 An original N64-era arcade driving game in development. This first milestone is a car-model inspection garage, not a driving demo.
 
-## Apex GT
-Original wedge-shaped sports coupe, flat-shaded polygonal body, wheel arches, five-spoke rims, glass panels, lights, bumper details and rear wing. The reusable scene is `car.tscn`; its procedural geometry is in `car.gd`.
+## 1999 Nissan Skyline GT-R (R34)
+Original low-poly interpretation based on the production car's proportions, with blue default paint, angular headlights, four round taillights, six-spoke wheels, flared fenders and raised rear wing. Dimensions referenced from Nissan's 1999 technical specifications; small details are stylized. The reusable scene is `car.tscn`; its procedural geometry is in `car.gd`.
 
 ## Controls
 - A/D: orbit; W/S: zoom.
