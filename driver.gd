@@ -154,23 +154,29 @@ func read_controls(delta: float) -> void:
 		throttle = float(test_controls.get("throttle",0.0))
 		brake = float(test_controls.get("brake",0.0))
 		handbrake = bool(test_controls.get("handbrake",false))
-	steer = move_toward(steer,target,delta*(3.5 if drift_mode else 3.0))
+	steer = move_toward(steer,target,delta*(6.0 if drift_mode else 3.0))
 	smooth_throttle = move_toward(smooth_throttle,throttle,delta*(3.5 if throttle>smooth_throttle else 7.0))
 	smooth_brake = move_toward(smooth_brake,brake,delta*7.0)
 
 func update_steering(speed: float, forward_speed: float) -> void:
 	var side_speed: float = linear_velocity.dot(global_basis.x)
 	var body_slip: float = atan2(side_speed,maxf(absf(forward_speed),2.0))
-	# Speed sensitivity limits ordinary input, not the physical countersteer lock.
-	var physical_lock: float = 0.92 if drift_mode else 0.55
+	var physical_lock: float = deg_to_rad(65.0) if drift_mode else 0.55
 	var road_lock: float = minf(physical_lock,maxf(0.055,atan(2.665*(11.0 if drift_mode else 13.0)/maxf(speed*speed,1.0))))
-	if drift_mode and steer*body_slip<0.0:
-		road_lock = maxf(road_lock,minf(physical_lock,absf(body_slip)+0.12))
+	if drift_mode:
+		# Positive steer points left, positive lateral velocity points right.
+		# Restore countersteer authority progressively as body slip develops.
+		var recovery: float = smoothstep(0.10,0.42,absf(body_slip))
+		if steer*body_slip<0.0:
+			road_lock = lerpf(road_lock,physical_lock,recovery)
 	var central: float = steer*road_lock
 	for i in range(2):
 		var radius: float = 2.665/maxf(tan(absf(central)),0.0001)
 		var inner: bool = (central>0.0 and i==0) or (central<0.0 and i==1)
 		var wheel_angle: float = atan(2.665/maxf(radius+(-0.765 if inner else 0.765),0.5))
+		# Drift knuckles use reduced Ackermann for more parallel steering at lock.
+		if drift_mode:
+			wheel_angle = lerpf(absf(central),wheel_angle,0.18)
 		steering_angles[i] = signf(central)*minf(wheel_angle,physical_lock)
 
 func engine_torque(delta: float, speed: float, forward_speed: float) -> float:
