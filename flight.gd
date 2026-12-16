@@ -103,6 +103,8 @@ func choose_aircraft(index: int) -> void:
 
 func reset_flight(airborne: bool = false) -> void:
 	plane.call("reset",airborne)
+	plane.get("exterior").visible = not cockpit_mode
+	cockpit_geo.visible = cockpit_mode
 	camera_snap = true
 
 func start_flight() -> void:
@@ -448,7 +450,7 @@ func build_hud() -> void:
 	hud_layer = CanvasLayer.new()
 	add_child(hud_layer)
 	panel(hud_layer,Vector2(8,8),Vector2(156,86))
-	label(hud_layer,Vector2(14,10),"PROJECT N64  /  V0.5.0",10)
+	label(hud_layer,Vector2(14,10),"PROJECT N64  /  V0.6.0",10)
 	hud = label(hud_layer,Vector2(14,24),"",12)
 	hud.add_theme_constant_override("line_spacing",0)
 	panel(hud_layer,Vector2(491,8),Vector2(141,73))
@@ -464,6 +466,8 @@ func adjust_zoom(amount: float) -> void:
 	zoom = clampf(zoom+amount,0.55,1.8)
 
 func toggle_view() -> void:
+	if plane.get("disabled"):
+		return
 	cockpit_mode = not cockpit_mode
 	orbit_mode = false
 	plane.get("exterior").visible = not cockpit_mode
@@ -482,7 +486,7 @@ func enable_orbit() -> void:
 	orbit_mode = true
 	if cockpit_mode:
 		cockpit_mode = false
-		plane.get("exterior").visible = true
+		plane.get("exterior").visible = not bool(plane.get("disabled"))
 		cockpit_geo.visible = false
 		chase.make_current()
 
@@ -552,6 +556,8 @@ func _process(delta: float) -> void:
 			var oy: float = Input.get_joy_axis(pad,JOY_AXIS_RIGHT_Y)
 			if absf(ox)>0.15 or absf(oy)>0.15:
 				orbit_by(-ox*delta*2.1,oy*delta*1.6)
+	if plane.get("disabled") and cockpit_mode:
+		enable_orbit()
 	var speed: float = plane.call("speed_mps")
 	var distance: float = float(plane.get("chase_distance"))*zoom
 	var height: float = float(plane.get("chase_height"))*zoom
@@ -582,6 +588,7 @@ func _process(delta: float) -> void:
 		jet_displays[4].text = "FLAP %d" % int(plane.get("flap_index"))
 	if plane.get("disabled"):
 		status.text = "FLIGHT ENDED"
+		plane.get("exterior").visible = false
 	status.add_theme_color_override("font_color",Color("#ffbc70") if plane.get("stalled") or plane.get("disabled") else Color("#d7f1e3"))
 	if needles.size()==5:
 		needles[0].rotation.z = 2.2-speed*0.055

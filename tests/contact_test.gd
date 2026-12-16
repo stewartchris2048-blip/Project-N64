@@ -34,10 +34,16 @@ func run() -> void:
 		check(float(plane.call("clearance"))>=-0.001,"Cross-frame ground projection")
 		plane.call("register_contact",1.0)
 		check(bool(plane.get("disabled")),"Game damage state")
-		for i in range(30):
+		var effect: Node3D = plane.get("wreck")
+		check(is_instance_valid(effect),"Visual wreck spawned")
+		check(effect.get("pieces").size()>=3,"Multiple independent visual pieces")
+		check(not plane.get("exterior").visible,"Intact mesh hidden")
+		for i in range(240):
 			plane.call("damaged_motion",1.0/60.0)
 			check(float(plane.call("clearance"))>=-0.001,"Damaged object clearance")
 		plane.call("reset",false)
+		check(not is_instance_valid(plane.get("wreck")),"Wreck removed on reset")
+		check(plane.get("exterior").visible,"Intact model restored")
 		check(not bool(plane.get("disabled")) and float(plane.get("damage"))==0.0,"Reset repairs aircraft")
 		plane.queue_free()
 		await process_frame

@@ -54,6 +54,9 @@ var cosmetic_debris: Array[Dictionary] = []
 var scuff_materials: Array[StandardMaterial3D] = []
 var original_colors: Array[Color] = []
 var last_clearance: float = 0.0
+const WRECK_EFFECT = preload("res://wreck_effect.gd")
+var wreck: Node3D
+var wreck_variant: int = 0
 
 func gather_contact_meshes(node: Node) -> void:
 	if node is MeshInstance3D:
@@ -93,6 +96,8 @@ func lowest_surface() -> float:
 	return low if low!=INF else global_position.y-ground_height
 
 func clearance() -> float:
+	if is_instance_valid(wreck):
+		return float(wreck.call("clearance"))
 	return lowest_surface()-SURFACE_Y
 
 func correct_ground_penetration() -> float:
@@ -109,6 +114,11 @@ func update_damage_appearance() -> void:
 		scuff_materials[i].albedo_color = original_colors[i].lerp(Color("#66676a"),damage*0.42)
 
 func clear_debris() -> void:
+	if is_instance_valid(wreck):
+		wreck.free()
+		wreck = null
+	if is_instance_valid(exterior):
+		exterior.visible = true
 	for item in cosmetic_debris:
 		var node: Node3D = item["node"]
 		if is_instance_valid(node):
@@ -116,36 +126,25 @@ func clear_debris() -> void:
 	cosmetic_debris.clear()
 
 func spawn_cosmetic_debris() -> void:
-	# Small generic visual fragments, not a real structural failure simulation.
-	var m := material(Color("#8d9297"))
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 123
-	for i in range(8):
-		var node := MeshInstance3D.new()
-		var mesh := BoxMesh.new()
-		mesh.size = Vector3(0.18,0.06,0.28)*(1.8 if is_jet else 0.7)
-		node.mesh = mesh
-		node.material_override = m
-		add_child(node)
-		node.top_level = true
-		node.global_position = global_position+Vector3(rng.randf_range(-1.0,1.0),0.2,rng.randf_range(-1.0,1.0))
-		cosmetic_debris.append({"node":node,"v":Vector3(velocity.x*0.22+rng.randf_range(-2.0,2.0),rng.randf_range(0.5,2.0),velocity.z*0.22+rng.randf_range(-2.0,2.0)),"spin":Vector3(rng.randf_range(-2,2),rng.randf_range(-2,2),rng.randf_range(-2,2))})
+	if is_instance_valid(wreck):
+		return
+	var sources: Array[MeshInstance3D] = []
+	for mesh_node in contact_meshes:
+		if is_instance_valid(mesh_node) and active_contact(mesh_node):
+			sources.append(mesh_node)
+	wreck_variant += 1
+	wreck = WRECK_EFFECT.new()
+	add_child(wreck)
+	wreck.top_level = true
+	wreck.global_transform = Transform3D.IDENTITY
+	var span: float = 34.5 if aircraft_name=="737-800" else (15.1 if is_jet else 10.9)
+	var length: float = 36.2 if aircraft_name=="737-800" else (15.8 if is_jet else 5.15)
+	wreck.call("begin",self,sources,span,length,velocity,wreck_variant)
+	exterior.visible = false
 
 func update_debris(delta: float) -> void:
-	for i in range(cosmetic_debris.size()):
-		var item: Dictionary = cosmetic_debris[i]
-		var node: Node3D = item["node"]
-		var v: Vector3 = item["v"]
-		v.y -= 9.8*delta
-		node.global_position += v*delta
-		node.rotation += (item["spin"] as Vector3)*delta
-		if node.global_position.y<0.25:
-			node.global_position.y = 0.25
-			v.y = absf(v.y)*0.20
-			v.x *= exp(-delta*5.0)
-			v.z *= exp(-delta*5.0)
-		item["v"] = v
-		cosmetic_debris[i] = item
+	if is_instance_valid(wreck):
+		wreck.call("step",delta)
 
 func register_contact(severity: float) -> void:
 	contact_flash = maxf(contact_flash,0.35)
@@ -172,6 +171,9 @@ func solve_ground(was_grounded: bool, delta: float) -> void:
 			var severity: float = clampf(incoming*0.045+awkward*0.55+gear_penalty*0.25-0.09,0.0,1.0)
 			if severity>0.015:
 				register_contact(severity)
+			if disabled:
+				last_clearance = clearance()
+				return
 			velocity.y = incoming*lerpf(0.08,0.24,clampf(severity,0.0,1.0))
 			var skid: float = lerpf(0.10,0.70,maxf(awkward,gear_penalty))
 			velocity.x *= 1.0-skid*0.20
@@ -192,27 +194,16 @@ func solve_ground(was_grounded: bool, delta: float) -> void:
 	last_clearance = clearance()
 
 func damaged_motion(delta: float) -> void:
-	# Non-graphic game-object motion with bounded spin, bounce and friction.
-	var was_grounded: bool = on_ground
 	throttle = 0.0
-	engine_level = move_toward(engine_level,0.0,delta*2.0)
+	engine_level = 0.0
+	velocity = Vector3.ZERO
+	on_ground = true
 	if engine_audio!=null:
 		engine_audio.volume_db = lerpf(engine_audio.volume_db,-45.0,delta*2.0)
-	velocity.y -= 9.81*delta
-	velocity *= exp(-delta*(1.5 if on_ground else 0.12))
-	pitch = clampf(pitch+damage_spin.x*delta,-1.3,1.3)
-	bank = wrapf(bank+damage_spin.z*delta,-PI,PI)
-	heading = wrapf(heading+damage_spin.y*delta,-PI,PI)
-	damage_spin *= exp(-delta*(2.8 if on_ground else 0.75))
-	update_basis()
-	position += velocity*delta
-	sync_aircraft_visuals(delta)
-	solve_ground(was_grounded,delta)
-	if on_ground:
-		velocity.x *= exp(-delta*1.5)
-		velocity.z *= exp(-delta*1.5)
-	update_debris(delta)
-
+	if is_instance_valid(wreck):
+		update_debris(delta)
+		global_position = wreck.get("focus")
+		last_clearance = clearance()
 
 func toggle_gear() -> void:
 	if is_jet and not on_ground:
