@@ -5,6 +5,7 @@ const REST: float = 0.32
 const SPRING: float = 26000.0
 const DAMPER: float = 3100.0
 const MAX_TRAVEL: float = 0.20
+const BUMP_TRAVEL: float = 0.155
 const OFFSETS: Array[Vector3] = [
 	Vector3(-0.765,0.12,-1.49),Vector3(0.765,0.12,-1.49),
 	Vector3(-0.765,0.12,1.175),Vector3(0.765,0.12,1.175)]
@@ -44,6 +45,13 @@ func _ready() -> void:
 	col.shape = shape
 	col.position = Vector3(0,0.18,-0.12)
 	add_child(col)
+	# Rounded underbody prevents the visible floor passing through the ground.
+	var belly := CollisionShape3D.new()
+	var belly_shape := BoxShape3D.new()
+	belly_shape.size = Vector3(1.25,0.12,3.15)
+	belly.shape = belly_shape
+	belly.position = Vector3(0,-0.38,-0.12)
+	add_child(belly)
 	model = preload("res://car.tscn").instantiate()
 	model.set("build_static_wheels",false)
 	model.set("drift_mode",drift_mode)
@@ -144,11 +152,13 @@ func _physics_process(delta: float) -> void:
 				normal = -normal
 			if normal.dot(up)>0.45:
 				grounded += 1
-				travel = clampf(origin.distance_to(point)-RADIUS,ride-MAX_TRAVEL,ride+MAX_TRAVEL)
+				travel = clampf(origin.distance_to(point)-RADIUS,ride-BUMP_TRAVEL,ride+MAX_TRAVEL)
 				var comp: float = ride-travel
+				var raw_comp: float = ride+RADIUS-origin.distance_to(point)
+				var bump: float = maxf(raw_comp-BUMP_TRAVEL,0.0)
 				var arm: Vector3 = point-global_position
 				var contact_velocity: Vector3 = linear_velocity+angular_velocity.cross(arm-global_basis*center_of_mass)
-				var spring_force: float = clampf(SPRING*comp-DAMPER*contact_velocity.dot(up),0.0,16000.0)
+				var spring_force: float = clampf(SPRING*comp-DAMPER*contact_velocity.dot(up)+bump*180000.0+maxf(0.0,-contact_velocity.dot(up))*clampf(bump/0.04,0.0,1.0)*5000.0,0.0,42000.0)
 				apply_force(normal*spring_force,origin-global_position)
 				var tire_forward: Vector3 = forward.rotated(up,steer*max_steer if i<2 else 0.0)
 				tire_forward = (tire_forward-normal*tire_forward.dot(normal)).normalized()
