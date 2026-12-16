@@ -1,0 +1,59 @@
+extends SceneTree
+const DRIVER = preload("res://driver.gd")
+var failures: int = 0
+var course: Node3D
+var car: RigidBody3D
+
+func _initialize() -> void:
+	call_deferred("run")
+
+func check(ok: bool, label: String) -> void:
+	if not ok:
+		push_error(label)
+		failures += 1
+
+func frames(n: int) -> void:
+	for i in range(n):
+		await physics_frame
+
+func run() -> void:
+	for drift in [false,true]:
+		set_meta("drift_mode",drift)
+		course = Node3D.new()
+		root.add_child(course)
+		var ground := StaticBody3D.new()
+		ground.collision_layer = 2
+		var col := CollisionShape3D.new()
+		var shape := BoxShape3D.new()
+		shape.size = Vector3(1000,1,1000)
+		col.shape = shape
+		ground.position.y = -0.5
+		ground.add_child(col)
+		course.add_child(ground)
+		car = DRIVER.new()
+		car.position.y = 0.54
+		course.add_child(car)
+		car.set("test_controls",{"throttle":0.0})
+		await frames(240)
+		check(car.get("grounded")==4,"Settled four-wheel contact")
+		check(car.global_position.y>0.32 and car.global_position.y<0.75,"Settled ride height")
+		car.set("test_controls",{"throttle":1.0})
+		await frames(480)
+		var speed: float = car.linear_velocity.length()
+		check(speed>8.0 and speed<45.0,"Four-second acceleration")
+		check(absf(car.linear_velocity.x)<2.0,"Straight-line stability")
+		car.set("test_controls",{"brake":1.0})
+		await frames(180)
+		check(car.linear_velocity.length()<speed,"Brake reduces speed")
+		check(car.global_position.y>0.28,"Braking underbody clearance")
+		car.call("reset_car")
+		car.set("test_controls",{"throttle":0.0})
+		await frames(180)
+		car.linear_velocity = Vector3(18.0,0.0,0.0)
+		await frames(180)
+		check(car.linear_velocity.length()<17.5,"Coasting lateral slide dissipates speed")
+		check(car.global_position.y>0.28,"Slide underbody clearance")
+		print("Vehicle ", "RWD" if drift else "AWD", " launch speed=",speed," final slide speed=",car.linear_velocity.length()," height=",car.global_position.y)
+		course.queue_free()
+		await process_frame
+	quit(0 if failures==0 else 1)

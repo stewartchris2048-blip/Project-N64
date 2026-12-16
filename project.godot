@@ -2,7 +2,7 @@ config_version=5
 
 [application]
 config/name="Project N64"
-config/version="0.11.4"
+config/version="0.12.0"
 run/main_scene="res://circuit.tscn"
 config/features=PackedStringArray("4.5", "GL Compatibility")
 
@@ -23,4 +23,5 @@ anti_aliasing/quality/msaa_3d=0
 environment/defaults/default_clear_color=Color(0.09, 0.13, 0.18, 1)
 
 [physics]
-common/physics_ticks_per_second=60
+common/physics_ticks_per_second=120
+common/max_physics_steps_per_frame=12

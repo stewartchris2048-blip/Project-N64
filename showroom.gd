@@ -103,7 +103,7 @@ func build_ui() -> void:
 		root.add_child(bar)
 	ui_label(root,Vector2(9,2),"PROJECT N64 / 1999",10,Color("#91aabd"))
 	title_label = ui_label(root,Vector2(9,12),"R34 DRIFT / RWD" if get_tree().get_meta("drift_mode",false) else "SKYLINE GT-R R34",13,Color("#f0f3ed"))
-	ui_label(root,Vector2(254,10),"V0.11.4",11,Color("#e2ae5f"))
+	ui_label(root,Vector2(254,10),"V0.12.0",11,Color("#e2ae5f"))
 	status = ui_label(root,Vector2(9,209),"A/D orbit   W/S zoom   C paint   R reset",10,Color("#eef0e7"))
 	ui_label(root,Vector2(9,222),"T: swap AWD/RWD  |  G: drive",9,Color("#a3bacd"))
 

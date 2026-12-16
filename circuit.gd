@@ -51,13 +51,14 @@ func solid_box(pos: Vector3, size: Vector3, m: Material, grass: bool = false, ya
 	b.add_child(col)
 	if grass:
 		b.set_meta("grass",true)
+		b.collision_layer = 2
 
 func _ready() -> void:
 	build_environment()
 	build_track()
 	car = DRIVER.new()
 	var direction: Vector3 = (path_points[1]-path_points[0]).normalized()
-	car.position = path_points[0]+Vector3.UP*0.69
+	car.position = path_points[0]+Vector3.UP*(0.49 if get_tree().get_meta("drift_mode",false) else 0.54)
 	car.rotation.y = atan2(-direction.x,-direction.z)
 	add_child(car)
 	build_cameras()
@@ -329,7 +330,7 @@ func label(parent: Node, pos: Vector2, text_value: String, font: int) -> Label:
 func build_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
-	label(layer,Vector2(7,4),"RWD DRIFT / V0.11.4" if car.get("drift_mode") else "COASTAL CIRCUIT / V0.11.4",10)
+	label(layer,Vector2(7,4),"RWD DRIFT / V0.12.0" if car.get("drift_mode") else "COASTAL CIRCUIT / V0.12.0",10)
 	lap_label = label(layer,Vector2(7,17),"LAP 1",11)
 	mode_label = label(layer,Vector2(242,4),"CHASE",10)
 	speed_label = label(layer,Vector2(224,197),"000 MPH",20)
@@ -406,6 +407,6 @@ func on_asphalt(point: Vector3) -> bool:
 		var a: Vector3 = path_points[i]
 		var b: Vector3 = path_points[(i+1)%path_points.size()]
 		var closest: Vector3 = Geometry3D.get_closest_point_to_segment(point,a,b)
-		if closest.distance_squared_to(point)<ROAD_HALF*ROAD_HALF:
+		if closest.distance_squared_to(point)<7.05*7.05:
 			return true
 	return false
