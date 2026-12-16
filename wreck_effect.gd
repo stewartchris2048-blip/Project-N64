@@ -85,6 +85,8 @@ func begin(aircraft: Node3D, sources: Array[MeshInstance3D], span: float, length
 		pieces.append({"node":group,"bounds":bounds,"v":v,"spin":spin,"rest":false})
 		if piece_low(group,bounds)<floor_y:
 			support_piece(group,bounds)
+	if is_instance_valid(core):
+		focus = core.global_position
 	setup_effects()
 
 func piece_low(node: Node3D, bounds: AABB) -> float:
@@ -141,7 +143,7 @@ func step(delta: float) -> void:
 			node.rotate_object_local(Vector3.BACK,spin.z*delta)
 			if piece_low(node,bounds)<=floor_y:
 				support_piece(node,bounds)
-				v.y = maxf(0.0,-v.y*0.20)
+				v.y = 0.0 if absf(v.y)<0.8 else maxf(0.0,-v.y*0.20)
 				var planar := Vector3(v.x,0.0,v.z)
 				planar = planar.move_toward(Vector3.ZERO,3.0*delta)
 				v.x = planar.x
@@ -152,6 +154,7 @@ func step(delta: float) -> void:
 					var yaw: float = node.global_rotation.y
 					var flat := Basis(Vector3.UP,yaw)
 					node.global_basis = node.global_basis.orthonormalized().slerp(flat,1.0-exp(-delta*1.8))
+					# Keep settling in contact, without artificial bounce at rest.
 					support_piece(node,bounds)
 				if elapsed>2.0 and v.length()<0.25 and spin.length()<0.20:
 					node.global_basis = Basis(Vector3.UP,node.global_rotation.y)

@@ -31,6 +31,7 @@ var game_mass: float = 1050.0
 var game_wing: float = 16.2
 var game_thrust: float = 3350.0
 var game_speed_scale: float = 105.0
+var game_drag_scale: float = 1.0
 var game_control_speed: float = 30.0
 var game_roll: float = 1.45
 var game_pitch: float = 0.70
@@ -527,7 +528,7 @@ func _physics_process(delta: float) -> void:
 	var lift_scale: float = 0.62 if spoilers else 1.0
 	force += lift_direction*pressure*game_wing*lift_coefficient*lift_scale
 	if speed>0.01:
-		force -= velocity.normalized()*pressure*game_wing*(0.035+0.065*lift_coefficient*lift_coefficient+flap*0.035+stall_amount*0.10+(0.045*gear_extension if is_jet else 0.0)+(0.12 if spoilers else 0.0))
+		force -= velocity.normalized()*pressure*game_wing*game_drag_scale*(0.035+0.065*lift_coefficient*lift_coefficient+flap*0.035+stall_amount*0.10+(0.045*gear_extension if is_jet else 0.0)+(0.12 if spoilers else 0.0))
 		force -= right*clampf(velocity.dot(right)*game_mass*0.495,-game_mass*4.76,game_mass*4.76)
 	if on_ground:
 		var ground_forward := Vector3(forward.x,0,forward.z).normalized()
@@ -537,7 +538,7 @@ func _physics_process(delta: float) -> void:
 		force -= ground_forward*clampf(rolling*game_mass*0.38,-(ground_braking if brake else ground_roll),(ground_braking if brake else ground_roll))
 	velocity += force/game_mass*delta
 	position += velocity*delta
-	if position.length()>8500.0 or not position.is_finite():
+	if maxf(absf(position.x),absf(position.z))>79000.0 or absf(position.y)>30000.0 or not position.is_finite():
 		reset(false)
 	aileron_l.rotation.x = -input.y*0.38
 	aileron_r.rotation.x = input.y*0.38

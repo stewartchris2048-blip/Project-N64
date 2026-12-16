@@ -2,7 +2,7 @@
 
 Fictional civilian flight game, Godot 4.5.1, 640×360 PS2-inspired visuals. Not a real-world flight training tool.
 
-## v0.6.2
+## v0.7.0
 
 Selectable C172-inspired prop plane and 737-800-inspired airliner, original procedural models, separate arcade handling profiles, synthetic engine loops, retractable jet gear and spoilers, smaller HUD, camera zoom, airport expansion, disjoint pavement geometry.
 
@@ -12,22 +12,26 @@ Controller: D-pad left/right select, Start fly; left stick pitch/roll, right sti
 
 Racing archived on `racing-archive`. Terrain and objects are visual only; ground contact uses a flat plane. Flight dynamics and sounds are stylized game approximations.
 
-## v0.6.2
+## v0.7.0
 
 Third aircraft: original Citation-inspired business jet with twin rear engines, T-tail and fictional handling profile. External orbit camera: drag mouse or use arrow keys; V returns to chase. On controller, hold R3 and move right stick to orbit; right-stick rudder is suspended while R3 is held. Aircraft selector supports 1/2/3 and D-pad cycling. 
 
-## v0.6.2
+## v0.7.0
 
 Shared model-bounds ground contact solver, animated-gear clearance, bounce, skid friction, fictional non-graphic damage and reset system. Contact checks cover all three aircraft and varied poses. Flat game ground remains the collision surface; buildings and mountains are still decorative.
 
-## v0.6.2
+## v0.7.0
 
 Stylized independent visual fragments, variable cosmetic mesh sections, bounded ground bounce and flat resting poses, smoke/fire/flash visual effects, and full cleanup on reset. No real-world structural or combustion simulation.
 
-## v0.6.2
+## v0.7.0
 
 Generic arcade debris retains bounded directional visual motion and slows gradually. Initial fragments preserve their positions unless floor correction is needed. Added motion regression checks; no real-world impact calibration.
 
-## v0.6.2
+## v0.7.0
 
 Main visual fuselage stays intact, peripheral cosmetic groups can separate, camera follows the main shell, and the HUD reports bounded arcade slide motion until rest. The motion remains stylized and is not a calibrated aircraft accident model.
+
+## v0.7.0
+
+Eight selectable aircraft, including five original models: twin prop, regional jet, jumbo, fictional unarmed Falcon-X and Delta-X. Expanded world from 16 km to 160 km per side (100x area), with batched scenery and four additional decorative airfields. Flat ground contact remains; terrain and buildings are visual. Arcade settling improvements; not a real accident simulator. 1–8 select aircraft.

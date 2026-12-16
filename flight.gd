@@ -2,7 +2,10 @@ extends Node3D
 const AIRCRAFT = preload("res://aircraft.gd")
 const AIRLINER = preload("res://airliner.gd")
 const BUSINESS_JET = preload("res://business_jet.gd")
-const AIRCRAFT_COUNT: int = 3
+const EXTRA = preload("res://extra_aircraft.gd")
+const REGION = preload("res://region_world.gd")
+const AIRCRAFT_COUNT: int = 8
+const AIRCRAFT_NAMES: Array[String] = ["C172","737-800","BUSINESS JET","TWIN PROP","REGIONAL","JUMBO","FALCON-X","DELTA-X"]
 var plane: Node3D
 var chase: Camera3D
 var cockpit: Camera3D
@@ -90,7 +93,11 @@ func spawn_aircraft() -> void:
 	match selected_aircraft:
 		1: plane = AIRLINER.new()
 		2: plane = BUSINESS_JET.new()
-		_: plane = AIRCRAFT.new()
+		0: plane = AIRCRAFT.new()
+		_:
+			var extra := EXTRA.new()
+			extra.variant = selected_aircraft-3
+			plane = extra
 	add_child(plane)
 	build_cameras()
 	plane.set_physics_process(not selecting)
@@ -133,7 +140,7 @@ func update_menu() -> void:
 	plane.position = Vector3(60,float(plane.get("ground_height")),-165)
 	plane.rotation.y = -0.55
 	plane.call("correct_ground_penetration")
-	choice_label.text = ["C172 / LIGHT PROPELLER","737-800 / TWIN JET","CITATION-STYLE / BUSINESS JET"][selected_aircraft]
+	choice_label.text = "%02d / %s" % [selected_aircraft+1,AIRCRAFT_NAMES[selected_aircraft]]
 	orbit_mode = true
 	orbit_azimuth = plane.rotation.y+2.25
 	orbit_elevation = 0.25
@@ -148,21 +155,20 @@ func build_selector() -> void:
 	panel(menu_layer,Vector2(12,12),Vector2(300,55))
 	label(menu_layer,Vector2(20,16),"AIRCRAFT SELECTION",12)
 	choice_label = label(menu_layer,Vector2(20,34),"",15)
-	panel(menu_layer,Vector2(12,300),Vector2(616,48))
+	panel(menu_layer,Vector2(12,268),Vector2(616,80))
 	for i in range(AIRCRAFT_COUNT):
 		var choice := Button.new()
-		choice.text = ["C172","737-800","BUSINESS JET"][i]
-		choice.position = Vector2(20+float(i)*125.0,306)
-		choice.size = Vector2(119,34)
+		choice.text = AIRCRAFT_NAMES[i]
+		choice.position = Vector2(20+float(i%4)*118.0,274+float(i/4)*34.0)
+		choice.size = Vector2(112,30)
 		choice.add_theme_font_size_override("font_size",11)
 		choice.pressed.connect(choose_aircraft.bind(i))
 		menu_layer.add_child(choice)
-	label(menu_layer,Vector2(397,308),"1 / 2 / 3",10)
-	label(menu_layer,Vector2(397,323),"Drag: orbit",10)
+	label(menu_layer,Vector2(497,275),"1-8 / D-pad",10)
 	var launch := Button.new()
 	launch.text = "FLY"
-	launch.position = Vector2(505,306)
-	launch.size = Vector2(115,34)
+	launch.position = Vector2(497,308)
+	launch.size = Vector2(123,30)
 	launch.pressed.connect(start_flight)
 	menu_layer.add_child(launch)
 
@@ -223,7 +229,7 @@ func build_world() -> void:
 	e.ambient_light_energy = 0.72
 	e.fog_enabled = true
 	e.fog_light_color = Color("#92b7d4")
-	e.fog_density = 0.00065
+	e.fog_density = 0.00012
 	world.environment = e
 	add_child(world)
 	var sun := DirectionalLight3D.new()
@@ -244,8 +250,8 @@ func build_world() -> void:
 	var glass := mat(Color("#355367"))
 	var yellow := mat(Color("#e9bc55"))
 	var dark := mat(Color("#31383d"))
-	box(self,Vector3(0,-1.2,0),Vector3(16000,1,16000),water)
-	box(self,Vector3(-130,-0.72,-650),Vector3(4400,1,5600),grass)
+	box(self,Vector3(0,-1.2,0),Vector3(160000,1,160000),water)
+	box(self,Vector3(-130,-0.72,-650),Vector3(44000,1,56000),grass)
 	var rects: Array[Rect2] = [
 		Rect2(25,-410,175,360),
 		Rect2(48,-2250,18,2140),
@@ -331,11 +337,15 @@ func build_world() -> void:
 			box(self,Vector3(x,height+0.3,z+22),Vector3(16,0.6,19),roof)
 	box(self,Vector3(720,0.10,800),Vector3(8,0.02,430),asphalt)
 
+	var region := REGION.new()
+	add_child(region)
+	region.call("build",field,forest,asphalt,concrete,roof,white)
+
 func build_cameras() -> void:
 	chase = Camera3D.new()
 	chase.fov = 64.0
 	chase.near = 0.75
-	chase.far = 8000.0
+	chase.far = 26000.0
 	add_child(chase)
 	chase.position = plane.global_position+plane.global_basis.z*float(plane.get("chase_distance"))+Vector3.UP*float(plane.get("chase_height"))
 	chase.look_at(plane.global_position)
@@ -344,13 +354,13 @@ func build_cameras() -> void:
 	cockpit.position = Vector3(-0.23,0.48,-0.16)
 	cockpit.fov = 81.0
 	cockpit.near = 0.12
-	cockpit.far = 8000.0
+	cockpit.far = 26000.0
 	plane.add_child(cockpit)
 	cockpit_geo = Node3D.new()
 	plane.add_child(cockpit_geo)
 	if selected_aircraft!=0:
 		build_jet_cockpit()
-		if selected_aircraft==2:
+		if selected_aircraft>=2:
 			# Compact jet cabin: scale existing stylized digital panel around eye point.
 			var old_eye: Vector3 = cockpit.position
 			var new_eye := Vector3(-0.30,0.55,-5.7)
@@ -450,7 +460,7 @@ func build_hud() -> void:
 	hud_layer = CanvasLayer.new()
 	add_child(hud_layer)
 	panel(hud_layer,Vector2(8,8),Vector2(156,86))
-	label(hud_layer,Vector2(14,10),"PROJECT N64  /  V0.6.2",10)
+	label(hud_layer,Vector2(14,10),"PROJECT N64  /  V0.7.0",10)
 	hud = label(hud_layer,Vector2(14,24),"",12)
 	hud.add_theme_constant_override("line_spacing",0)
 	panel(hud_layer,Vector2(491,8),Vector2(141,73))
@@ -524,6 +534,11 @@ func _unhandled_input(event: InputEvent) -> void:
 				KEY_1: choose_aircraft(0)
 				KEY_2: choose_aircraft(1)
 				KEY_3: choose_aircraft(2)
+				KEY_4: choose_aircraft(3)
+				KEY_5: choose_aircraft(4)
+				KEY_6: choose_aircraft(5)
+				KEY_7: choose_aircraft(6)
+				KEY_8: choose_aircraft(7)
 				KEY_LEFT: choose_aircraft(selected_aircraft-1)
 				KEY_RIGHT: choose_aircraft(selected_aircraft+1)
 				KEY_ENTER: start_flight()
