@@ -35,6 +35,7 @@ var orbit_elevation: float = 0.25
 var orbit_drag: bool = false
 var camera_label: Label
 var damage_label: Label
+var weather_label: Label
 var graphics_high: bool = true
 var sun_light: DirectionalLight3D
 var last_camera_anchor: Vector3 = Vector3.ZERO
@@ -550,7 +551,7 @@ func build_hud() -> void:
 	hud_layer.scale = Vector2(2,2)
 	add_child(hud_layer)
 	panel(hud_layer,Vector2(8,8),Vector2(156,86))
-	label(hud_layer,Vector2(14,10),"PROJECT N64  /  V0.14.0",10)
+	label(hud_layer,Vector2(14,10),"PROJECT N64  /  V0.14.1",10)
 	hud = label(hud_layer,Vector2(14,24),"",12)
 	hud.add_theme_constant_override("line_spacing",0)
 	panel(hud_layer,Vector2(491,8),Vector2(141,73))
@@ -558,6 +559,7 @@ func build_hud() -> void:
 	systems_label = label(hud_layer,Vector2(497,26),"",11)
 	camera_label = label(hud_layer,Vector2(497,43),"CHASE",10)
 	damage_label = label(hud_layer,Vector2(497,58),"",10)
+	weather_label = label(hud_layer,Vector2(14,108),"",10)
 	panel(hud_layer,Vector2(8,321),Vector2(624,31))
 	controls_label = label(hud_layer,Vector2(14,322),"W/S pitch  A/D roll  Q/E yaw  Shift/Ctrl power  Drag/arrows: orbit  K graphics",10)
 	label(hud_layer,Vector2(14,335),"Space brake  F flaps  G gear  B spoilers  C view  V orbit  +/- zoom  M aircraft",10)
@@ -706,6 +708,7 @@ func _process(delta: float) -> void:
 		chase.look_at(aim,camera_up)
 	var climb: Vector3 = plane.get("velocity")
 	hud.text = "SPD %03d KT\nALT %05d FT\nPWR %03d%%   FLAP %d\nV/S %+05d FPM" % [roundi(speed*1.94384),roundi(maxf(0.0,float(plane.get("last_clearance")))*3.28084),roundi(float(plane.get("throttle"))*100.0),int(plane.get("flap_index")),roundi(climb.y*196.85)]
+	weather_label.text = "WIND  %s" % ("GUSTY" if float(plane.get("wind_activity"))>0.60 else ("BREEZY" if float(plane.get("wind_activity"))>0.30 else "CALM"))
 	camera_label.text = "COCKPIT" if cockpit_mode else ("ORBIT" if orbit_mode else "CHASE")
 	var damage: float = float(plane.get("damage"))
 	damage_label.text = "RESET: R / B" if plane.get("disabled") else ("LANDING ASSIST" if float(plane.get("landing_assist_time"))>0.0 else ("DAMAGE %02d%%" % roundi(damage*100.0) if damage>0.0 else "AIRFRAME OK"))

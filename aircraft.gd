@@ -2,6 +2,11 @@ extends Node3D
 # Lightweight fictionalized C172-style aircraft for an arcade flight game.
 const GROUND_HEIGHT: float = 1.10
 var velocity := Vector3.ZERO
+# Stylized weather state and game feel; not an aerodynamic or training model.
+var weather_clock: float = 0.0
+var wind_drift := Vector3.ZERO
+var wind_activity: float = 0.0
+var air_resistance: float = 0.0
 var throttle: float = 0.0
 var pitch: float = 0.0
 var bank: float = 0.0
@@ -639,6 +644,10 @@ func build_model() -> void:
 	propeller.add_child(nose)
 
 func reset(airborne: bool = false) -> void:
+	weather_clock = 0.0
+	wind_drift = Vector3.ZERO
+	wind_activity = 0.0
+	air_resistance = 0.0
 	clear_debris()
 	damage = 0.0
 	disabled = false
@@ -703,6 +712,26 @@ func rotate_flight(input: Vector3, authority: float, delta: float) -> void:
 	total_pitch += pitch_rate*delta
 	read_attitude()
 
+# Fictional weather pattern shared by the aircraft roster.
+func update_weather(delta: float) -> void:
+	weather_clock += delta
+	var pattern: float = sin(weather_clock*0.21+position.x*0.0003)
+	var gust: float = sin(weather_clock*0.63+position.z*0.0005)
+	wind_activity = clampf(0.40+pattern*0.23+gust*0.18,0.0,1.0)
+	var target := Vector3(pattern*1.6,0.0,cos(weather_clock*0.17)*0.7)
+	wind_drift = wind_drift.lerp(target,1.0-exp(-delta*0.8))
+
+# Gentle neutral-pitch assist and gust movement, deliberately game-tuned.
+# Sustained player input keeps the full free rotation controls.
+func weather_attitude(input: Vector3, delta: float) -> void:
+	var upright: float = smoothstep(0.25,0.95,basis.y.dot(Vector3.UP))
+	var idle: float = 1.0-smoothstep(0.03,0.24,absf(input.x))
+	var motion: float = smoothstep(0.0,1.0,velocity.length()/maxf(game_speed_scale,1.0))
+	var settle: float = -pitch*idle*upright*(0.18+motion*0.30)
+	var flutter: float = sin(weather_clock*1.7)*wind_activity*0.014
+	basis = (basis*Basis(Vector3.RIGHT,(settle+flutter)*delta)).orthonormalized()
+	read_attitude()
+
 func controls(delta: float) -> Vector3:
 	var p: float = float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W))
 	var r: float = float(Input.is_physical_key_pressed(KEY_A))-float(Input.is_physical_key_pressed(KEY_D))
@@ -743,6 +772,7 @@ func _physics_process(delta: float) -> void:
 		return
 	var was_grounded: bool = on_ground
 	var input: Vector3 = controls(delta)
+	update_weather(delta)
 	var speed: float = velocity.length()
 	var authority: float = smoothstep(game_control_speed*0.27,game_control_speed,speed)
 	engine_level = lerpf(engine_level,throttle,1.0-exp(-delta*(1.25 if is_jet else 7.0)))
@@ -764,6 +794,7 @@ func _physics_process(delta: float) -> void:
 		update_basis()
 	else:
 		rotate_flight(input,authority,delta)
+		weather_attitude(input,delta)
 	var forward: Vector3 = -basis.z
 	var up: Vector3 = basis.y
 	var right: Vector3 = basis.x
@@ -793,6 +824,13 @@ func _physics_process(delta: float) -> void:
 		var rolling: float = velocity.dot(ground_forward)
 		force -= ground_forward*clampf(rolling*game_mass*0.38,-(ground_braking if brake else ground_roll),(ground_braking if brake else ground_roll))
 	velocity += force/game_mass*delta
+	# Additional arcade resistance and ambient drift. Values are game feel
+	# controls rather than measurements of actual aircraft.
+	air_resistance = 0.0
+	if not on_ground:
+		air_resistance = smoothstep(0.0,1.0,speed/maxf(game_speed_scale,1.0))*0.045
+		velocity *= exp(-air_resistance*delta)
+		velocity += wind_drift*delta*0.16
 	if on_ground and landing_assist_time>0.0:
 		# Brief game-only settling state; normal control returns automatically.
 		velocity.y = minf(velocity.y,0.0)
