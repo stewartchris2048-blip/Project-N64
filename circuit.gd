@@ -79,7 +79,7 @@ func build_environment() -> void:
 	e.background_color = Color("#91b5d0")
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = Color("#dce8f2")
-	e.ambient_light_energy = 0.70
+	e.ambient_light_energy = 0.55
 	e.fog_enabled = true
 	e.fog_light_color = Color("#91b5d0")
 	e.fog_density = 0.0035
@@ -90,9 +90,25 @@ func build_environment() -> void:
 	sun.rotation_degrees = Vector3(-48,-35,0)
 	sun.light_color = Color("#fff2d2")
 	sun.light_energy = 1.05
-	sun.shadow_enabled = false
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 85.0
 	add_child(sun)
-	solid_box(Vector3(0,-0.55,0),Vector3(750,1,750),material(Color("#5b7749")),true)
+	var grass := material(Color("#6e8a50"))
+	grass.albedo_texture = surface_texture(Color("#a2ad87"),0.28)
+	grass.uv1_triplanar = true
+	grass.uv1_scale = Vector3(0.45,0.45,0.45)
+	solid_box(Vector3(0,-0.55,0),Vector3(750,1,750),grass,true)
+
+func surface_texture(base: Color, strength: float) -> ImageTexture:
+	var img := Image.create(128,128,false,Image.FORMAT_RGB8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4201
+	for y in range(128):
+		for x in range(128):
+			var shade: float = rng.randf_range(-strength,strength)
+			img.set_pixel(x,y,Color(clampf(base.r+shade,0.0,1.0),clampf(base.g+shade,0.0,1.0),clampf(base.b+shade,0.0,1.0)))
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
 
 func sample_track() -> void:
 	# Closed Catmull-Rom loop: long main straight, sweeping turns, hairpin and esses.
@@ -161,6 +177,9 @@ func finish(st: SurfaceTool, collision: bool = false) -> void:
 func build_track() -> void:
 	sample_track()
 	var asphalt := material(Color("#4b4c52"))
+	asphalt.albedo_texture = surface_texture(Color("#77777a"),0.24)
+	asphalt.uv1_triplanar = true
+	asphalt.uv1_scale = Vector3(0.8,0.8,0.8)
 	asphalt.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var white := material(Color("#e5e3d4"))
 	white.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -214,13 +233,13 @@ func build_drift_scenery() -> void:
 	tire_mesh.top_radius = 0.38
 	tire_mesh.bottom_radius = 0.38
 	tire_mesh.height = 0.23
-	tire_mesh.radial_segments = 10
+	tire_mesh.radial_segments = 24
 	tire_mesh.rings = 0
 	var cone_mesh := CylinderMesh.new()
 	cone_mesh.top_radius = 0.035
 	cone_mesh.bottom_radius = 0.16
 	cone_mesh.height = 0.37
-	cone_mesh.radial_segments = 8
+	cone_mesh.radial_segments = 20
 	for i in range(0,path_points.size(),4):
 		var p: Vector3 = path_points[i]
 		var side: Vector3 = side_at(i)
@@ -245,6 +264,10 @@ func build_drift_scenery() -> void:
 		var p: Vector3 = path_points[0]+(path_points[1]-path_points[0]).normalized()*(7.0+float(i)*9.0)-side_at(0)*(road_half+8.0)
 		box(self,p+Vector3.UP*1.65,Vector3(7,3.3,8),concrete)
 		box(self,p+Vector3.UP*3.4,Vector3(7.6,0.2,8.6),rubber)
+		for j in range(3):
+			box(self,p+Vector3(3.51,1.7,-2.5+float(j)*2.5),Vector3(0.04,1.9,1.8),rubber)
+			for k in range(4):
+				box(self,p+Vector3(3.54,1.03+float(k)*0.42,-2.5+float(j)*2.5),Vector3(0.025,0.035,1.8),concrete)
 	var start: Vector3 = path_points[0]
 	var side: Vector3 = side_at(0)
 	for s in [-1.0,1.0]:
@@ -336,7 +359,7 @@ func build_cameras() -> void:
 		dial.top_radius = 0.052
 		dial.bottom_radius = 0.052
 		dial.height = 0.009
-		dial.radial_segments = 16
+		dial.radial_segments = 32
 		var n := MeshInstance3D.new()
 		n.mesh = dial
 		n.material_override = instrument
@@ -370,8 +393,8 @@ func build_cameras() -> void:
 	var torus := TorusMesh.new()
 	torus.inner_radius = 0.145
 	torus.outer_radius = 0.185
-	torus.rings = 16
-	torus.ring_segments = 8
+	torus.rings = 32
+	torus.ring_segments = 16
 	var ring := MeshInstance3D.new()
 	ring.mesh = torus
 	ring.rotation.x = PI/2
@@ -404,8 +427,9 @@ func label(parent: Node, pos: Vector2, text_value: String, font: int) -> Label:
 
 func build_hud() -> void:
 	var layer := CanvasLayer.new()
+	layer.scale = Vector2(3,3)
 	add_child(layer)
-	label(layer,Vector2(7,4),"SWITCHBACK PARK / V0.1.1" if drift_track else "COASTAL CIRCUIT / V0.1.1",10)
+	label(layer,Vector2(7,4),"SWITCHBACK PARK / V0.1.2" if drift_track else "COASTAL CIRCUIT / V0.1.2",10)
 	if car.get("drift_mode"):
 		drift_label = label(layer,Vector2(7,30),"ANGLE 00",10)
 	lap_label = label(layer,Vector2(7,17),"LAP 1",11)

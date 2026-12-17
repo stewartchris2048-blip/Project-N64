@@ -24,11 +24,11 @@ func mat(c: Color, rough: float = 0.7, metal: float = 0.0) -> StandardMaterial3D
 	return m
 
 func _ready() -> void:
-	paint = mat(palette[0], 0.40, 0.12)
+	paint = mat(palette[0], 0.24, 0.32)
 	dark = mat(Color("#232832"))
-	glass = mat(Color("#304b65"), 0.3, 0.2)
+	glass = mat(Color("#253c50"), 0.14, 0.35)
 	rubber = mat(Color("#17191d"))
-	alloy = mat(Color("#a2aab0"), 0.45, 0.25)
+	alloy = mat(Color("#a2aab0"), 0.27, 0.55)
 	lamp = mat(Color("#e2e3c7"))
 	tail = mat(Color("#b72029"))
 	amber = mat(Color("#e89c36"))
@@ -76,7 +76,12 @@ func panel(points: Array, material: Material, outward: Vector3) -> void:
 		if u.cross(v).dot(n) > 0.0:
 			tri = [tri[0], tri[2], tri[1]]
 		for p in tri:
-			st.set_normal(n)
+			var normal: Vector3 = n
+			if material == paint and points.size() == 4 and absf(n.z) < 0.5 and p.y < 0.95:
+				var rounded := Vector3(p.x, (p.y-0.57)*1.7, n.z).normalized()
+				if rounded.dot(n) > 0.4:
+					normal = n.lerp(rounded,0.35).normalized()
+			st.set_normal(normal)
 			st.add_vertex(p)
 
 func flush_panels() -> void:
@@ -292,7 +297,7 @@ func rear_disc(x: float, y: float, z: float, radius: float, thickness: float, ma
 	mesh.top_radius = radius
 	mesh.bottom_radius = radius
 	mesh.height = thickness
-	mesh.radial_segments = 16
+	mesh.radial_segments = 40
 	mesh.rings = 0
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
@@ -349,7 +354,7 @@ func cylinder_at(pos: Vector3, radius: float, depth: float, material: Material, 
 	mesh.top_radius = radius
 	mesh.bottom_radius = radius
 	mesh.height = depth
-	mesh.radial_segments = segments
+	mesh.radial_segments = maxi(segments,32)
 	mesh.rings = 0
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh

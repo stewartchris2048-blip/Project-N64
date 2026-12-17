@@ -88,7 +88,7 @@ func wheel_disc(parent: Node3D, x: float, rad: float, depth: float, color: Color
 	m.top_radius = rad
 	m.bottom_radius = rad
 	m.height = depth
-	m.radial_segments = 16
+	m.radial_segments = 32
 	m.rings = 0
 	var n := MeshInstance3D.new()
 	n.mesh = m
