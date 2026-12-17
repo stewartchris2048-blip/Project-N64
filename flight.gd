@@ -484,7 +484,7 @@ func build_hud() -> void:
 	hud_layer.scale = Vector2(2,2)
 	add_child(hud_layer)
 	panel(hud_layer,Vector2(8,8),Vector2(156,86))
-	label(hud_layer,Vector2(14,10),"PROJECT N64  /  V0.11.1",10)
+	label(hud_layer,Vector2(14,10),"PROJECT N64  /  V0.11.2",10)
 	hud = label(hud_layer,Vector2(14,24),"",12)
 	hud.add_theme_constant_override("line_spacing",0)
 	panel(hud_layer,Vector2(491,8),Vector2(141,73))

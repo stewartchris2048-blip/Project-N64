@@ -46,6 +46,7 @@ func run() -> void:
 			if child is MeshInstance3D and child.mesh==original_mesh:
 				found_shell = true
 		check(found_shell,"Original full shell mesh retained")
+		check(effect.get("cosmetic_panels").size()>0,"Cosmetic parts available")
 		check(is_equal_approx((effect.get("visual_velocity") as Vector3).length(),40.0),"Visual transition preserves planar motion")
 		check(not plane.get("exterior").visible,"Intact mesh hidden")
 		var initial_focus: Vector3 = effect.get("focus")
@@ -56,6 +57,8 @@ func run() -> void:
 			var next_speed: float = (effect.get("visual_velocity") as Vector3).length()
 			check(next_speed<=previous_speed+0.5 and next_speed>=previous_speed-0.5,"Continuous visual deceleration")
 			previous_speed = next_speed
+		check(int(effect.get("released_panels"))>=1,"Separate cosmetic panels appear")
+		check(is_instance_valid(core),"Main model remains together")
 		var final_focus: Vector3 = effect.get("focus")
 		check(final_focus.z<initial_focus.z-5.0,"Arcade debris continues moving")
 		plane.call("reset",false)

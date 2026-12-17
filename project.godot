@@ -2,7 +2,7 @@ config_version=5
 
 [application]
 config/name="Project N64: Flight Simulator"
-config/version="0.11.1"
+config/version="0.11.2"
 run/main_scene="res://flight.tscn"
 config/features=PackedStringArray("4.5", "GL Compatibility")
 

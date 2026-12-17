@@ -17,6 +17,32 @@ var core: Node3D
 var visual_velocity: Vector3 = Vector3.ZERO
 var visual_materials: Array[StandardMaterial3D] = []
 var initial_tints: Array[Color] = []
+var cosmetic_panels: Array[MeshInstance3D] = []
+var released_panels: int = 0
+
+# Select decorative scene panels only. This is a scripted visual effect,
+# independent of aircraft speed, contact location, or failure mechanics.
+func is_cosmetic_panel(source: MeshInstance3D) -> bool:
+	var parent: Node = source.get_parent()
+	if parent==null or not parent.has_meta("aircraft_role"):
+		return false
+	var role: String = str(parent.get_meta("aircraft_role"))
+	return role.begins_with("Flap_") or role.begins_with("Spoiler_") or role.ends_with("Aileron")
+
+func release_visual_panel() -> void:
+	if cosmetic_panels.is_empty():
+		return
+	var panel: MeshInstance3D = cosmetic_panels.pop_front()
+	if not is_instance_valid(panel):
+		return
+	# Leave a separate cosmetic mesh at the current visual position.
+	# No extra impact force or aircraft structural calculation is applied.
+	panel.reparent(self,true)
+	var bounds: AABB = panel.mesh.get_aabb()
+	var low: float = piece_low(panel,bounds)
+	panel.global_position.y += floor_y-low
+	released_panels += 1
+
 
 func color_material(color: Color, glow: bool = false) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -66,6 +92,8 @@ func begin(aircraft: Node3D, sources: Array[MeshInstance3D], _span: float, lengt
 			copy.material_override = original
 		group.add_child(copy)
 		copy.transform = relative
+		if is_cosmetic_panel(source):
+			cosmetic_panels.append(copy)
 	for i in range(groups.size()):
 		var group: Node3D = groups[i]
 		if group.get_child_count()==0:
@@ -96,6 +124,7 @@ func begin(aircraft: Node3D, sources: Array[MeshInstance3D], _span: float, lengt
 			support_piece(group,bounds)
 	if is_instance_valid(core):
 		focus = core.global_position
+	cosmetic_panels.shuffle()
 	setup_effects()
 
 func piece_low(node: Node3D, bounds: AABB) -> float:
@@ -139,6 +168,10 @@ func setup_effects() -> void:
 
 func step(delta: float) -> void:
 	elapsed += delta
+	# A small, variable number of cosmetic panels are left behind over time.
+	var visual_count: int = 1+posmod(int(rng.seed),2)
+	if released_panels<visual_count and elapsed>0.4+float(released_panels)*0.85:
+		release_visual_panel()
 	# Non-graphic cosmetic wear eases in; no change to movement or structural simulation.
 	var wear: float = smoothstep(0.0,2.2,elapsed)*0.20
 	for i in range(visual_materials.size()):
