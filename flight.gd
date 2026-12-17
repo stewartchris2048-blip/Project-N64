@@ -4,8 +4,9 @@ const AIRLINER = preload("res://airliner.gd")
 const BUSINESS_JET = preload("res://business_jet.gd")
 const EXTRA = preload("res://extra_aircraft.gd")
 const REGION = preload("res://region_world.gd")
-const AIRCRAFT_COUNT: int = 9
-const AIRCRAFT_NAMES: Array[String] = ["C172","737-800","BUSINESS JET","TWIN PROP","REGIONAL","JUMBO","FALCON-X","DELTA-X","AURORA-X"]
+const SUPERJUMBO = preload("res://superjumbo.gd")
+const AIRCRAFT_COUNT: int = 10
+const AIRCRAFT_NAMES: Array[String] = ["C172","737-800","BUSINESS JET","TWIN PROP","REGIONAL","JUMBO","FALCON-X","DELTA-X","AURORA-X","SUPERJUMBO"]
 var plane: Node3D
 var chase: Camera3D
 var cockpit: Camera3D
@@ -99,6 +100,7 @@ func spawn_aircraft() -> void:
 		1: plane = AIRLINER.new()
 		2: plane = BUSINESS_JET.new()
 		0: plane = AIRCRAFT.new()
+		9: plane = SUPERJUMBO.new()
 		_:
 			var extra := EXTRA.new()
 			extra.variant = selected_aircraft-3
@@ -170,7 +172,7 @@ func build_selector() -> void:
 		choice.add_theme_font_size_override("font_size",10)
 		choice.pressed.connect(choose_aircraft.bind(i))
 		menu_layer.add_child(choice)
-	label(menu_layer,Vector2(497,275),"1-9 / D-pad",10)
+	label(menu_layer,Vector2(497,275),"1-0 / D-pad",10)
 	label(menu_layer,Vector2(497,288),"K: graphics",10)
 	var launch := Button.new()
 	launch.text = "FLY"
@@ -387,6 +389,8 @@ func build_cameras() -> void:
 			if selected_aircraft>=3:
 				var model_scale: float = plane.get("exterior").scale.x
 				new_eye = Vector3(0.0 if selected_aircraft>=6 else -0.28,0.60,-5.0)*model_scale
+			if selected_aircraft==9:
+				new_eye = Vector3(-0.8,1.6,-30.2)
 			cockpit_geo.scale = Vector3.ONE*0.50
 			cockpit_geo.position = new_eye-old_eye*0.50
 			cockpit.position = new_eye
@@ -484,7 +488,7 @@ func build_hud() -> void:
 	hud_layer.scale = Vector2(2,2)
 	add_child(hud_layer)
 	panel(hud_layer,Vector2(8,8),Vector2(156,86))
-	label(hud_layer,Vector2(14,10),"PROJECT N64  /  V0.11.2",10)
+	label(hud_layer,Vector2(14,10),"PROJECT N64  /  V0.12.0",10)
 	hud = label(hud_layer,Vector2(14,24),"",12)
 	hud.add_theme_constant_override("line_spacing",0)
 	panel(hud_layer,Vector2(491,8),Vector2(141,73))
@@ -576,6 +580,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				KEY_7: choose_aircraft(6)
 				KEY_8: choose_aircraft(7)
 				KEY_9: choose_aircraft(8)
+				KEY_0: choose_aircraft(9)
 				KEY_LEFT: choose_aircraft(selected_aircraft-1)
 				KEY_RIGHT: choose_aircraft(selected_aircraft+1)
 				KEY_ENTER: start_flight()

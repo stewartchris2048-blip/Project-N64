@@ -92,7 +92,7 @@ func run() -> void:
 	await process_frame
 	var world := preload("res://flight.tscn").instantiate()
 	root.add_child(world)
-	for index in range(9):
+	for index in range(10):
 		world.call("choose_aircraft",index)
 		var selected: Node3D = world.get("plane")
 		check(is_instance_valid(selected) and selected.get("contact_meshes").size()>0,"Aircraft selection model "+str(index))
@@ -118,6 +118,11 @@ func run() -> void:
 		check(bool(selected.get("on_ground")) and not bool(selected.get("disabled")),"Assisted touchdown "+str(index))
 		check(is_zero_approx((selected.get("velocity") as Vector3).y),"No artificial landing bounce "+str(index))
 		check(is_zero_approx(float(selected.get("damage"))),"No damage from assisted touchdown "+str(index))
+	world.call("choose_aircraft",9)
+	var superjumbo: Node3D = world.get("plane")
+	check(superjumbo.get("aircraft_name")=="SUPERJUMBO","Superjumbo profile")
+	check(superjumbo.get("fans").size()==4,"Four engine fans")
+	check(superjumbo.get("gear_nodes").size()==5,"Five gear assemblies")
 	world.call("choose_aircraft",2)
 	check(int(world.get("selected_aircraft"))==2,"Third aircraft selection")
 	world.call("orbit_by",TAU+0.7,0.4)

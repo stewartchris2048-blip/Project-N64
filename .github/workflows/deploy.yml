@@ -1,4 +1,4 @@
-name: Project N64 Flight v0.11.2 - Build and Deploy
+name: Project N64 Flight v0.12.0 - Build and Deploy
 
 on:
   push:
@@ -50,7 +50,7 @@ jobs:
           set -euo pipefail
           "$HOME/.local/bin/godot" --headless --path . --script res://tools/bake_aircraft.gd 2>&1 | tee /tmp/bake.log
           ! grep -E 'SCRIPT ERROR|Parse Error|ERROR:' /tmp/bake.log
-          for model in C172 Airliner737 BusinessJet TwinProp RegionalJet JumboJet FalconX DeltaX AuroraX; do
+          for model in C172 Airliner737 BusinessJet TwinProp RegionalJet JumboJet FalconX DeltaX AuroraX SuperJumbo; do
             test -s "AircraftModels/$model.tscn"
           done
       - name: Package editable Godot project
@@ -58,12 +58,12 @@ jobs:
         run: |
           set -euo pipefail
           git add AircraftModels
-          mkdir -p "$RUNNER_TEMP/Project-N64-v0.11.2"
-          git ls-files -z | tar --null -T - -cf - | tar -xf - -C "$RUNNER_TEMP/Project-N64-v0.11.2"
+          mkdir -p "$RUNNER_TEMP/Project-N64-v0.12.0"
+          git ls-files -z | tar --null -T - -cf - | tar -xf - -C "$RUNNER_TEMP/Project-N64-v0.12.0"
       - uses: actions/upload-artifact@v4
         with:
-          name: Project-N64-v0.11.2-Editable-Godot
-          path: ${{ runner.temp }}/Project-N64-v0.11.2/
+          name: Project-N64-v0.12.0-Editable-Godot
+          path: ${{ runner.temp }}/Project-N64-v0.12.0/
           include-hidden-files: true
           retention-days: 30
       - name: Import and smoke test
@@ -99,7 +99,7 @@ jobs:
           if ! git diff --cached --quiet; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git commit -m "Save nine editable aircraft model scenes"
+            git commit -m "Save editable aircraft model scenes"
             git push origin HEAD:main
           fi
       - name: Export Web
@@ -117,7 +117,7 @@ jobs:
           test -s "$out/$base.pck"
           grep -F "$base" "$out/$base.html"
           cp "$out/$base.html" "$out/index.html"
-          git archive --format=zip --prefix=Project-N64-v0.11.2/ -o "$out/Project-N64-v0.11.2-Godot.zip" HEAD
+          git archive --format=zip --prefix=Project-N64-v0.12.0/ -o "$out/Project-N64-v0.12.0-Godot.zip" HEAD
           printf '%s\n' "$base" > "$out/build.txt"
           echo "Direct build URL: https://stewartchris2048-blip.github.io/Project-N64/$base.html" >> "$GITHUB_STEP_SUMMARY"
           touch "$RUNNER_TEMP/n64-web/.nojekyll"
