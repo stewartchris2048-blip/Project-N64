@@ -6,8 +6,10 @@ const EXTRA = preload("res://extra_aircraft.gd")
 const REGION = preload("res://region_world.gd")
 const SUPERJUMBO = preload("res://superjumbo.gd")
 const GLOBE = preload("res://globe_view.gd")
-const AIRCRAFT_COUNT: int = 10
-const AIRCRAFT_NAMES: Array[String] = ["C172","737-800","BUSINESS JET","TWIN PROP","REGIONAL","JUMBO","FALCON-X","DELTA-X","AURORA-X","SUPERJUMBO"]
+const COASTAL = preload("res://coastal_jet.gd")
+const CARGO = preload("res://cargo_jet.gd")
+const AIRCRAFT_COUNT: int = 12
+const AIRCRAFT_NAMES: Array[String] = ["C172","737-800","BUSINESS JET","TWIN PROP","REGIONAL","JUMBO","FALCON-X","DELTA-X","AURORA-X","SUPERJUMBO","COASTAL JET","CARGO JET"]
 var plane: Node3D
 var chase: Camera3D
 var cockpit: Camera3D
@@ -104,6 +106,8 @@ func spawn_aircraft() -> void:
 		2: plane = BUSINESS_JET.new()
 		0: plane = AIRCRAFT.new()
 		9: plane = SUPERJUMBO.new()
+		10: plane = COASTAL.new()
+		11: plane = CARGO.new()
 		_:
 			var extra := EXTRA.new()
 			extra.variant = selected_aircraft-3
@@ -208,9 +212,9 @@ func build_selector() -> void:
 	for i in range(AIRCRAFT_COUNT):
 		var choice := Button.new()
 		choice.text = AIRCRAFT_NAMES[i]
-		choice.position = Vector2(20+float(i%5)*94.0,274+float(i/5)*34.0)
-		choice.size = Vector2(90,30)
-		choice.add_theme_font_size_override("font_size",10)
+		choice.position = Vector2(20+float(i%6)*78.0,274+float(i/6)*34.0)
+		choice.size = Vector2(75,30)
+		choice.add_theme_font_size_override("font_size",9)
 		choice.pressed.connect(choose_aircraft.bind(i))
 		menu_layer.add_child(choice)
 	label(menu_layer,Vector2(497,275),"1-0 / D-pad",10)
@@ -288,7 +292,7 @@ func build_world() -> void:
 	e.ambient_light_energy = 0.58
 	e.fog_enabled = true
 	e.fog_light_color = Color("#92b7d4")
-	e.fog_density = 0.00012
+	e.fog_density = 0.000085
 	world.environment = e
 	add_child(world)
 	var sun := DirectionalLight3D.new()
@@ -318,10 +322,15 @@ func build_world() -> void:
 		for z in range(-4,4):
 			var tile := box(self,Vector3((float(x)+0.5)*20000.0,-1.2,(float(z)+0.5)*20000.0),Vector3(20000,1,20000),water)
 			tile.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for x in range(8):
-		for z in range(8):
-			var tile := box(self,Vector3(-22130.0+(float(x)+0.5)*5500.0,-0.72,-28650.0+(float(z)+0.5)*7000.0),Vector3(5500,1,7000),grass)
-			tile.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# One continuous land surface; no touching box side faces.
+	var land := PlaneMesh.new()
+	land.size = Vector2(120000,120000)
+	var land_node := MeshInstance3D.new()
+	land_node.mesh = land
+	land_node.material_override = grass
+	land_node.position.y = -0.50
+	land_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(land_node)
 	var rects: Array[Rect2] = [
 		Rect2(25,-410,175,360),
 		Rect2(48,-2250,18,2140),
@@ -369,7 +378,7 @@ func build_world() -> void:
 				continue
 			if rng.randf()>0.29:
 				continue
-			box(self,p+Vector3.DOWN*0.17,Vector3(rng.randf_range(150,220),0.02,rng.randf_range(150,220)),field)
+			box(self,p+Vector3.DOWN*0.30,Vector3(rng.randf_range(150,220),0.10,rng.randf_range(150,220)),field).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for i in range(70):
 		var p := Vector3(rng.randf_range(-1200,1200),0,rng.randf_range(-2650,1800))
 		if absf(p.x)<260.0 and p.z>-2600.0 and p.z<200.0:
@@ -405,7 +414,7 @@ func build_world() -> void:
 			var height: float = rng.randf_range(4.0,9.0)
 			box(self,Vector3(x,height*0.5,z+22),Vector3(15,height,18),concrete)
 			box(self,Vector3(x,height+0.3,z+22),Vector3(16,0.6,19),roof)
-	box(self,Vector3(720,0.045,800),Vector3(8,0.02,430),asphalt)
+	box(self,Vector3(720,0.12,800),Vector3(8,0.03,430),asphalt)
 
 	var region := REGION.new()
 	add_child(region)
@@ -414,8 +423,8 @@ func build_world() -> void:
 func build_cameras() -> void:
 	chase = Camera3D.new()
 	chase.fov = 64.0
-	chase.near = 2.0
-	chase.far = 10000.0
+	chase.near = 3.0
+	chase.far = 14000.0
 	chase.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(chase)
 	chase.position = plane.global_position+plane.global_basis.z*float(plane.get("chase_distance"))+Vector3.UP*float(plane.get("chase_height"))
@@ -424,8 +433,8 @@ func build_cameras() -> void:
 	cockpit = Camera3D.new()
 	cockpit.position = Vector3(-0.23,0.48,-0.16)
 	cockpit.fov = 81.0
-	cockpit.near = 0.18
-	cockpit.far = 8000.0
+	cockpit.near = 0.35
+	cockpit.far = 10000.0
 	plane.add_child(cockpit)
 	cockpit_geo = Node3D.new()
 	plane.add_child(cockpit_geo)
@@ -440,6 +449,10 @@ func build_cameras() -> void:
 				new_eye = Vector3(0.0 if selected_aircraft>=6 else -0.28,0.60,-5.0)*model_scale
 			if selected_aircraft==9:
 				new_eye = Vector3(-0.8,1.6,-30.2)
+			if selected_aircraft==10:
+				new_eye = Vector3(-0.35,0.65,-7.4)
+			if selected_aircraft==11:
+				new_eye = Vector3(-0.75,1.1,-20.2)
 			cockpit_geo.scale = Vector3.ONE*0.50
 			cockpit_geo.position = new_eye-old_eye*0.50
 			cockpit.position = new_eye
@@ -537,7 +550,7 @@ func build_hud() -> void:
 	hud_layer.scale = Vector2(2,2)
 	add_child(hud_layer)
 	panel(hud_layer,Vector2(8,8),Vector2(156,86))
-	label(hud_layer,Vector2(14,10),"PROJECT N64  /  V0.13.1",10)
+	label(hud_layer,Vector2(14,10),"PROJECT N64  /  V0.14.0",10)
 	hud = label(hud_layer,Vector2(14,24),"",12)
 	hud.add_theme_constant_override("line_spacing",0)
 	panel(hud_layer,Vector2(491,8),Vector2(141,73))

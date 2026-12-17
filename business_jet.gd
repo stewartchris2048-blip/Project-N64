@@ -37,8 +37,8 @@ func build_model() -> void:
 		skin_panel(exterior,fuselage_sections,s,-0.27,0.0,0.12,9.1,charcoal)
 		skin_panel(exterior,fuselage_sections,s,-0.37,0.0,0.055,9.1,gold)
 		skin_panel(exterior,fuselage_sections,s,0.48,-6.1,0.38,0.75,glass,true)
-		wing(exterior,s,0.65,3.8,-2.25,-0.9,3.7,2.5,-0.43,0.23,ivory)
-		wing(exterior,s,3.8,7.55,-0.9,1.3,2.5,0.95,-0.38,0.17,ivory)
+		wing(exterior,s,0.65,3.8,-2.25,-0.9,3.7,2.5,-0.43,0.23,ivory,[[0.95,3.65,0.65]])
+		wing(exterior,s,3.8,7.55,-0.9,1.3,2.5,0.95,-0.38,0.17,ivory,[[4.15,7.25,0.64]])
 		var tip := box(exterior,Vector3(s*7.48,-0.03,1.66),Vector3(0.20,0.79,0.65),charcoal)
 		tip.rotation.z = -s*0.15
 		box(exterior,Vector3(s*7.57,0.36,1.52),Vector3(0.13,0.12,0.22),material(Color("#c83f39") if s<0.0 else Color("#42a96e")))
