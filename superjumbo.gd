@@ -88,6 +88,7 @@ func build_model() -> void:
 	exterior.add_child(rudder)
 	box(rudder,Vector3(0,0,0.52),Vector3(0.40,10.0,1.12),blue)
 	elevator = Node3D.new()
+	elevator.position = Vector3(0,0.87,29.0)
 	exterior.add_child(elevator)
 	for s in [-1.0,1.0]:
 		var panel := attached_panel(s,1.1,11.7,22.35,27.6,8.18,3.36,0.86,0.90,0.18,0.72,1.01,silver)
