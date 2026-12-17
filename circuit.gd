@@ -60,8 +60,9 @@ func _ready() -> void:
 	var pads := Input.get_connected_joypads()
 	if not pads.is_empty():
 		garage_last = Input.is_joy_button_pressed(pads[0],JOY_BUTTON_START)
-	drift_track = int(get_tree().get_meta("track_id",0))==1
-	road_half = 2.7 if drift_track else 3.5
+	drift_track = true
+	get_tree().set_meta("drift_mode",true)
+	road_half = 4.0
 	build_environment()
 	build_track()
 	car = DRIVER.new()
@@ -404,7 +405,7 @@ func label(parent: Node, pos: Vector2, text_value: String, font: int) -> Label:
 func build_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
-	label(layer,Vector2(7,4),"SWITCHBACK PARK / V0.14.4" if drift_track else "COASTAL CIRCUIT / V0.14.4",10)
+	label(layer,Vector2(7,4),"SWITCHBACK PARK / V0.1.0" if drift_track else "COASTAL CIRCUIT / V0.1.0",10)
 	if car.get("drift_mode"):
 		drift_label = label(layer,Vector2(7,30),"ANGLE 00",10)
 	lap_label = label(layer,Vector2(7,17),"LAP 1",11)

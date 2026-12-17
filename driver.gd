@@ -36,6 +36,7 @@ var reverse_engaged: bool = false
 var test_controls: Dictionary = {}
 var rear_slip_state: float = 0.0
 var rear_grip_scale: float = 1.0
+var visual_lean: float = 0.0
 
 func _ready() -> void:
 	drift_mode = bool(get_tree().get_meta("drift_mode",false))
@@ -344,5 +345,8 @@ func _physics_process(delta: float) -> void:
 		var rolling: float = air.dot(forward_flat)
 		apply_central_force(-forward_flat*clampf(rolling*120.0,-mass*9.81*0.013,mass*9.81*0.013))
 		apply_central_force(Vector3.DOWN*minf(speed*speed*(0.16 if drift_mode else 0.45),2200.0))
+	# Exaggerated cosmetic lean for arcade feedback, independent of tire forces.
+	visual_lean = lerpf(visual_lean,-steer*0.035,1.0-exp(-delta*5.0))
+	model.rotation.z = visual_lean
 	if global_position.y < -8.0:
 		reset_car()

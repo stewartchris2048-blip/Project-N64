@@ -1,17 +1,15 @@
-name: Project N64 v0.14.4 - Build and Deploy
+name: Project Drift v0.1.0 - Build
 
 on:
   push:
-    branches: [main]
+    branches: [project-drift]
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: project-n64-pages
+  group: project-drift-build
   cancel-in-progress: true
 
 env:
@@ -79,22 +77,15 @@ jobs:
           grep -F "$base" "$out/$base.html"
           cp "$out/$base.html" "$out/index.html"
           printf '%s\n' "$base" > "$out/build.txt"
-          echo "Direct build URL: https://stewartchris2048-blip.github.io/Project-N64/$base.html" >> "$GITHUB_STEP_SUMMARY"
           touch "$RUNNER_TEMP/n64-web/.nojekyll"
-      - name: Configure Pages
-        uses: actions/configure-pages@v5
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v4
+      - name: Upload playable web build
+        uses: actions/upload-artifact@v4
         with:
+          name: Project-Drift-v0.1.0-Web
           path: ${{ runner.temp }}/n64-web
-          retention-days: 1
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+      - name: Package Godot source
+        run: git archive --format=zip --prefix=Project-Drift/ -o "$RUNNER_TEMP/Project-Drift-v0.1.0.zip" HEAD
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Project-Drift-v0.1.0-Godot
+          path: ${{ runner.temp }}/Project-Drift-v0.1.0.zip

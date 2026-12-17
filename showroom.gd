@@ -54,7 +54,8 @@ func _ready() -> void:
 	var pads := Input.get_connected_joypads()
 	if not pads.is_empty():
 		last_gamepad_buttons[JOY_BUTTON_START] = Input.is_joy_button_pressed(pads[0],JOY_BUTTON_START)
-	selected_track = int(get_tree().get_meta("track_id",0))
+	selected_track = 1
+	get_tree().set_meta("drift_mode",true)
 	make_car()
 	camera = Camera3D.new()
 	camera.fov = 48
@@ -107,11 +108,11 @@ func build_ui() -> void:
 		bar.color = Color("#101a26")
 		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		root.add_child(bar)
-	ui_label(root,Vector2(9,2),"PROJECT N64 / 1999",10,Color("#91aabd"))
+	ui_label(root,Vector2(9,2),"PROJECT DRIFT",10,Color("#91aabd"))
 	title_label = ui_label(root,Vector2(9,12),"R34 DRIFT / RWD" if get_tree().get_meta("drift_mode",false) else "SKYLINE GT-R R34",13,Color("#f0f3ed"))
-	ui_label(root,Vector2(254,10),"V0.14.4",11,Color("#e2ae5f"))
+	ui_label(root,Vector2(254,10),"V0.1.0",11,Color("#e2ae5f"))
 	status = ui_label(root,Vector2(9,209),"A/D orbit   W/S zoom   C paint   R reset",10,Color("#eef0e7"))
-	ui_label(root,Vector2(9,222),"T: car   M: track   G: drive",9,Color("#a3bacd"))
+	ui_label(root,Vector2(9,222),"G: drive   C: paint",9,Color("#a3bacd"))
 	var panel := ColorRect.new()
 	panel.position = Vector2(0,168)
 	panel.size = Vector2(320,39)
@@ -120,11 +121,11 @@ func build_ui() -> void:
 	root.add_child(panel)
 	track_label = ui_label(root,Vector2(9,170),"",10,Color("#e2ae5f"))
 	var track_button := Button.new()
-	track_button.text = "CHANGE TRACK"
+	track_button.text = "RESET VIEW"
 	track_button.position = Vector2(9,185)
 	track_button.size = Vector2(143,20)
 	track_button.add_theme_font_size_override("font_size",9)
-	track_button.pressed.connect(cycle_track)
+	track_button.pressed.connect(reset_view)
 	root.add_child(track_button)
 	var drive_button := Button.new()
 	drive_button.text = "DRIVE >"
@@ -140,7 +141,7 @@ func refresh_track() -> void:
 	get_tree().set_meta("track_id",selected_track)
 
 func cycle_track() -> void:
-	selected_track = (selected_track+1)%2
+	selected_track = 1
 	refresh_track()
 
 func start_drive() -> void:
@@ -232,7 +233,7 @@ func make_car() -> void:
 	add_child(car)
 
 func swap_car() -> void:
-	get_tree().set_meta("drift_mode",not bool(get_tree().get_meta("drift_mode",false)))
+	get_tree().set_meta("drift_mode",true)
 	remove_child(car)
 	car.queue_free()
 	make_car()
