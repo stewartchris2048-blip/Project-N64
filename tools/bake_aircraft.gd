@@ -7,6 +7,7 @@ const EXTRA = preload("res://extra_aircraft.gd")
 const SUPERJUMBO = preload("res://superjumbo.gd")
 const COASTAL = preload("res://coastal_jet.gd")
 const CARGO = preload("res://cargo_jet.gd")
+const STRATOS = preload("res://stratos_x3.gd")
 
 func _initialize() -> void:
 	call_deferred("run")
@@ -30,7 +31,7 @@ func run() -> void:
 		push_error("Cannot create AircraftModels: "+str(err))
 		quit(1)
 		return
-	for index in range(12):
+	for index in range(13):
 		var plane: Node3D
 		match index:
 			0: plane = AIRCRAFT.new()
@@ -39,6 +40,7 @@ func run() -> void:
 			9: plane = SUPERJUMBO.new()
 			10: plane = COASTAL.new()
 			11: plane = CARGO.new()
+			12: plane = STRATOS.new()
 			_:
 				var extra := EXTRA.new()
 				extra.variant = index-3
@@ -68,5 +70,5 @@ func run() -> void:
 			return
 		print("Baked ",path," with ",model.get_child_count()," direct parts")
 		plane.free()
-	print("Twelve editable model scenes ready")
+	print("Thirteen editable model scenes ready")
 	quit(0)

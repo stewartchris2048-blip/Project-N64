@@ -761,8 +761,11 @@ func controls(delta: float) -> Vector3:
 		brake = bool(test_controls.get("brake",false))
 	return Vector3(p,r,y).clamp(Vector3(-1,-1,-1),Vector3.ONE)
 
+func game_travel_velocity() -> Vector3:
+	return velocity
+
 func speed_mps() -> float:
-	return velocity.length()
+	return game_travel_velocity().length()
 
 func _physics_process(delta: float) -> void:
 	contact_flash = move_toward(contact_flash,0.0,delta)
@@ -834,7 +837,7 @@ func _physics_process(delta: float) -> void:
 	if on_ground and landing_assist_time>0.0:
 		# Brief game-only settling state; normal control returns automatically.
 		velocity.y = minf(velocity.y,0.0)
-	position += velocity*delta
+	position += game_travel_velocity()*delta
 	if maxf(absf(position.x),absf(position.z))>79000.0 or absf(position.y)>30000.0 or not position.is_finite():
 		reset(false)
 	aileron_l.rotation.x = lerpf(aileron_l.rotation.x,-input.y*0.38,1.0-exp(-delta*12.0))

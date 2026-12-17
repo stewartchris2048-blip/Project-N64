@@ -8,8 +8,9 @@ const SUPERJUMBO = preload("res://superjumbo.gd")
 const GLOBE = preload("res://globe_view.gd")
 const COASTAL = preload("res://coastal_jet.gd")
 const CARGO = preload("res://cargo_jet.gd")
-const AIRCRAFT_COUNT: int = 12
-const AIRCRAFT_NAMES: Array[String] = ["C172","737-800","BUSINESS JET","TWIN PROP","REGIONAL","JUMBO","FALCON-X","DELTA-X","AURORA-X","SUPERJUMBO","COASTAL JET","CARGO JET"]
+const STRATOS = preload("res://stratos_x3.gd")
+const AIRCRAFT_COUNT: int = 13
+const AIRCRAFT_NAMES: Array[String] = ["C172","737-800","BUSINESS JET","TWIN PROP","REGIONAL","JUMBO","FALCON-X","DELTA-X","AURORA-X","SUPERJUMBO","COASTAL JET","CARGO JET","STRATOS-X3"]
 var plane: Node3D
 var chase: Camera3D
 var cockpit: Camera3D
@@ -36,6 +37,7 @@ var orbit_drag: bool = false
 var camera_label: Label
 var damage_label: Label
 var weather_label: Label
+var map_environment: Environment
 var graphics_high: bool = true
 var sun_light: DirectionalLight3D
 var last_camera_anchor: Vector3 = Vector3.ZERO
@@ -109,6 +111,7 @@ func spawn_aircraft() -> void:
 		9: plane = SUPERJUMBO.new()
 		10: plane = COASTAL.new()
 		11: plane = CARGO.new()
+		12: plane = STRATOS.new()
 		_:
 			var extra := EXTRA.new()
 			extra.variant = selected_aircraft-3
@@ -213,9 +216,9 @@ func build_selector() -> void:
 	for i in range(AIRCRAFT_COUNT):
 		var choice := Button.new()
 		choice.text = AIRCRAFT_NAMES[i]
-		choice.position = Vector2(20+float(i%6)*78.0,274+float(i/6)*34.0)
-		choice.size = Vector2(75,30)
-		choice.add_theme_font_size_override("font_size",9)
+		choice.position = Vector2(20+float(i%7)*67.0,274+float(i/7)*34.0)
+		choice.size = Vector2(64,30)
+		choice.add_theme_font_size_override("font_size",8)
 		choice.pressed.connect(choose_aircraft.bind(i))
 		menu_layer.add_child(choice)
 	label(menu_layer,Vector2(497,275),"1-0 / D-pad",10)
@@ -277,6 +280,7 @@ func pavement(rects: Array[Rect2], mats: Array[Material]) -> void:
 func build_world() -> void:
 	var world := WorldEnvironment.new()
 	var e := Environment.new()
+	map_environment = e
 	e.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
 	var sky_material := ProceduralSkyMaterial.new()
@@ -293,7 +297,7 @@ func build_world() -> void:
 	e.ambient_light_energy = 0.58
 	e.fog_enabled = true
 	e.fog_light_color = Color("#92b7d4")
-	e.fog_density = 0.000085
+	e.fog_density = 0.000018
 	world.environment = e
 	add_child(world)
 	var sun := DirectionalLight3D.new()
@@ -318,15 +322,12 @@ func build_world() -> void:
 	var glass := mat(Color("#355367"))
 	var yellow := mat(Color("#e9bc55"))
 	var dark := mat(Color("#31383d"))
-	# Split giant ground surfaces into modest tiles for culling and stable rendering.
-	for x in range(-4,4):
-		for z in range(-4,4):
-			var tile := box(self,Vector3((float(x)+0.5)*20000.0,-1.2,(float(z)+0.5)*20000.0),Vector3(20000,1,20000),water)
-			tile.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# One continuous land surface; no touching box side faces.
+	# Continuous land across the entire playable boundary; no competing ocean
+	# underneath the grass, which previously shared the same distant depth.
 	var land := PlaneMesh.new()
-	land.size = Vector2(120000,120000)
+	land.size = Vector2(220000,220000)
 	var land_node := MeshInstance3D.new()
+	land_node.name = "ContinuousLand"
 	land_node.mesh = land
 	land_node.material_override = grass
 	land_node.position.y = -0.50
@@ -425,7 +426,7 @@ func build_cameras() -> void:
 	chase = Camera3D.new()
 	chase.fov = 64.0
 	chase.near = 3.0
-	chase.far = 14000.0
+	chase.far = 120000.0
 	chase.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(chase)
 	chase.position = plane.global_position+plane.global_basis.z*float(plane.get("chase_distance"))+Vector3.UP*float(plane.get("chase_height"))
@@ -435,7 +436,7 @@ func build_cameras() -> void:
 	cockpit.position = Vector3(-0.23,0.48,-0.16)
 	cockpit.fov = 81.0
 	cockpit.near = 0.35
-	cockpit.far = 10000.0
+	cockpit.far = 120000.0
 	plane.add_child(cockpit)
 	cockpit_geo = Node3D.new()
 	plane.add_child(cockpit_geo)
@@ -454,6 +455,8 @@ func build_cameras() -> void:
 				new_eye = Vector3(-0.35,0.65,-7.4)
 			if selected_aircraft==11:
 				new_eye = Vector3(-0.75,1.1,-20.2)
+			if selected_aircraft==12:
+				new_eye = Vector3(0.0,0.83,-5.4)
 			cockpit_geo.scale = Vector3.ONE*0.50
 			cockpit_geo.position = new_eye-old_eye*0.50
 			cockpit.position = new_eye
@@ -551,7 +554,7 @@ func build_hud() -> void:
 	hud_layer.scale = Vector2(2,2)
 	add_child(hud_layer)
 	panel(hud_layer,Vector2(8,8),Vector2(156,86))
-	label(hud_layer,Vector2(14,10),"PROJECT N64  /  V0.14.1",10)
+	label(hud_layer,Vector2(14,10),"PROJECT N64  /  V0.15.0",10)
 	hud = label(hud_layer,Vector2(14,24),"",12)
 	hud.add_theme_constant_override("line_spacing",0)
 	panel(hud_layer,Vector2(491,8),Vector2(141,73))
@@ -688,6 +691,11 @@ func _process(delta: float) -> void:
 	var height: float = float(plane.get("chase_height"))*zoom
 	var render_pose: Transform3D = plane.get_global_transform_interpolated()
 	var render_anchor: Vector3 = render_pose.origin
+	# Keep ground inside the view even at the highest selectable start height.
+	# Larger chase near plane at altitude improves distant depth separation.
+	chase.near = clampf(render_anchor.y*0.001,3.0,12.0)
+	if is_instance_valid(map_environment):
+		map_environment.fog_density = lerpf(0.000018,0.000004,smoothstep(1000.0,12000.0,render_anchor.y))
 	var target: Vector3 = render_anchor+render_pose.basis.z*distance+Vector3.UP*height
 	if orbit_mode:
 		var direction := Vector3(sin(orbit_azimuth)*cos(orbit_elevation),sin(orbit_elevation),cos(orbit_azimuth)*cos(orbit_elevation))
@@ -709,6 +717,8 @@ func _process(delta: float) -> void:
 	var climb: Vector3 = plane.get("velocity")
 	hud.text = "SPD %03d KT\nALT %05d FT\nPWR %03d%%   FLAP %d\nV/S %+05d FPM" % [roundi(speed*1.94384),roundi(maxf(0.0,float(plane.get("last_clearance")))*3.28084),roundi(float(plane.get("throttle"))*100.0),int(plane.get("flap_index")),roundi(climb.y*196.85)]
 	weather_label.text = "WIND  %s" % ("GUSTY" if float(plane.get("wind_activity"))>0.60 else ("BREEZY" if float(plane.get("wind_activity"))>0.30 else "CALM"))
+	if selected_aircraft==12:
+		weather_label.text += "\nMACH %.2f  /  ARCADE" % (speed/340.0)
 	camera_label.text = "COCKPIT" if cockpit_mode else ("ORBIT" if orbit_mode else "CHASE")
 	var damage: float = float(plane.get("damage"))
 	damage_label.text = "RESET: R / B" if plane.get("disabled") else ("LANDING ASSIST" if float(plane.get("landing_assist_time"))>0.0 else ("DAMAGE %02d%%" % roundi(damage*100.0) if damage>0.0 else "AIRFRAME OK"))
