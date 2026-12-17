@@ -2,17 +2,17 @@ config_version=5
 
 [application]
 config/name="Project Drift"
-config/version="0.1.2"
+config/version="0.1.3"
 run/main_scene="res://showroom.tscn"
 config/features=PackedStringArray("4.5", "GL Compatibility")
 
 [display]
-window/size/viewport_width=960
+window/size/viewport_width=1280
 window/size/viewport_height=720
-window/size/window_width_override=960
+window/size/window_width_override=1280
 window/size/window_height_override=720
 window/stretch/mode="viewport"
-window/stretch/aspect="keep"
+window/stretch/aspect="expand"
 
 [rendering]
 renderer/rendering_method="gl_compatibility"

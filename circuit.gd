@@ -427,15 +427,30 @@ func label(parent: Node, pos: Vector2, text_value: String, font: int) -> Label:
 
 func build_hud() -> void:
 	var layer := CanvasLayer.new()
-	layer.scale = Vector2(3,3)
 	add_child(layer)
-	label(layer,Vector2(7,4),"SWITCHBACK PARK / V0.1.2" if drift_track else "COASTAL CIRCUIT / V0.1.2",10)
+	label(layer,Vector2(7,4),"SWITCHBACK PARK / V0.1.3" if drift_track else "COASTAL CIRCUIT / V0.1.3",10)
 	if car.get("drift_mode"):
 		drift_label = label(layer,Vector2(7,30),"ANGLE 00",10)
 	lap_label = label(layer,Vector2(7,17),"LAP 1",11)
 	mode_label = label(layer,Vector2(242,4),"CHASE",10)
 	speed_label = label(layer,Vector2(224,197),"000 MPH",20)
 	label(layer,Vector2(7,226),"WASD  SPACE drift  C view  R reset  G garage",9)
+	var layout := func():
+		var viewport_size: Vector2 = get_viewport().get_visible_rect().size
+		var ui_scale: float = minf(viewport_size.x/320.0,viewport_size.y/240.0)
+		layer.scale = Vector2.ONE*ui_scale
+		var logical: Vector2 = viewport_size/ui_scale
+		for child in layer.get_children():
+			if not child.has_meta("original_position"):
+				child.set_meta("original_position",child.position)
+			var original: Vector2 = child.get_meta("original_position")
+			child.position = original
+			if original.x >= 224.0:
+				child.position.x += logical.x-320.0
+			if original.y >= 197.0:
+				child.position.y += logical.y-240.0
+	get_viewport().size_changed.connect(layout)
+	layout.call()
 
 func toggle_camera() -> void:
 	cockpit_mode = not cockpit_mode

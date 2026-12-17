@@ -97,7 +97,6 @@ func ui_label(parent: Node, pos: Vector2, value: String, size: int, color: Color
 
 func build_ui() -> void:
 	var layer := CanvasLayer.new()
-	layer.scale = Vector2(3,3)
 	add_child(layer)
 	var root := Control.new()
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -111,7 +110,7 @@ func build_ui() -> void:
 		root.add_child(bar)
 	ui_label(root,Vector2(9,2),"PROJECT DRIFT",10,Color("#91aabd"))
 	title_label = ui_label(root,Vector2(9,12),"R34 DRIFT / RWD" if get_tree().get_meta("drift_mode",false) else "SKYLINE GT-R R34",13,Color("#f0f3ed"))
-	ui_label(root,Vector2(254,10),"V0.1.2",11,Color("#e2ae5f"))
+	ui_label(root,Vector2(254,10),"V0.1.3",11,Color("#e2ae5f"))
 	status = ui_label(root,Vector2(9,209),"A/D orbit   W/S zoom   C paint   R reset",10,Color("#eef0e7"))
 	ui_label(root,Vector2(9,222),"G: drive   C: paint",9,Color("#a3bacd"))
 	var panel := ColorRect.new()
@@ -136,6 +135,32 @@ func build_ui() -> void:
 	drive_button.pressed.connect(start_drive)
 	root.add_child(drive_button)
 	refresh_track()
+	var layout := func():
+		var viewport_size: Vector2 = get_viewport().get_visible_rect().size
+		var ui_scale: float = minf(viewport_size.x/320.0,viewport_size.y/240.0)
+		layer.scale = Vector2.ONE*ui_scale
+		var logical: Vector2 = viewport_size/ui_scale
+		root.size = logical
+		for child in root.get_children():
+			if not child.has_meta("original_position"):
+				child.set_meta("original_position",child.position)
+				child.set_meta("original_size",child.size)
+			var original: Vector2 = child.get_meta("original_position")
+			var original_size: Vector2 = child.get_meta("original_size")
+			child.position = original
+			if original.y >= 168.0:
+				child.position.y += logical.y-240.0
+			if child is ColorRect:
+				child.size = Vector2(logical.x,original_size.y)
+			elif original.x >= 254.0:
+				child.position.x += logical.x-320.0
+			elif original.x >= 158.0:
+				child.position.x += (logical.x-320.0)*0.5
+				child.size.x = original_size.x+(logical.x-320.0)*0.5
+			elif child is Button:
+				child.size.x = original_size.x+(logical.x-320.0)*0.5
+	get_viewport().size_changed.connect(layout)
+	layout.call()
 
 func refresh_track() -> void:
 	track_label.text = "01  COASTAL CIRCUIT / RACE" if selected_track==0 else "02  SWITCHBACK PARK / DRIFT"
