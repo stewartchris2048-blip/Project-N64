@@ -2,7 +2,7 @@ config_version=5
 
 [application]
 config/name="Project Drift"
-config/version="0.1.0"
+config/version="0.1.1"
 run/main_scene="res://showroom.tscn"
 config/features=PackedStringArray("4.5", "GL Compatibility")
 

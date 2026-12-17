@@ -163,7 +163,7 @@ func read_controls(delta: float) -> void:
 	if drift_mode and absf(target)>absf(steer) and target*steer>=0.0:
 		steering_rate = lerpf(4.8,2.6,smoothstep(5.0,30.0,speed_mps()))
 	steer = move_toward(steer,target,delta*steering_rate)
-	smooth_throttle = move_toward(smooth_throttle,throttle,delta*(3.5 if throttle>smooth_throttle else 7.0))
+	smooth_throttle = move_toward(smooth_throttle,throttle,delta*(5.5 if throttle>smooth_throttle else 7.0))
 	smooth_brake = move_toward(smooth_brake,brake,delta*7.0)
 
 func update_steering(speed: float, _forward_speed: float) -> void:
@@ -201,10 +201,10 @@ func engine_torque(delta: float, speed: float, forward_speed: float) -> float:
 	curve *= lerpf(1.0,0.72,smoothstep(5500.0,8200.0,rpm_for_torque))
 	var limiter: float = 1.0-smoothstep(7900.0,8500.0,engine_rpm)
 	var pedal: float = smooth_brake*0.50 if reverse_engaged else smooth_throttle
-	var torque: float = (520.0 if drift_mode else 440.0)*curve*ratio*FINAL_DRIVE*0.88*pedal*limiter
+	var torque: float = (680.0 if drift_mode else 440.0)*curve*ratio*FINAL_DRIVE*0.88*pedal*limiter
 	if drift_mode and not reverse_engaged:
 		# Progressive clutch engagement at launch; full engine torque at road speed.
-		torque = minf(torque,lerpf(2450.0,6500.0,smoothstep(4.0,19.0,speed)))
+		torque = minf(torque,lerpf(3300.0,7900.0,smoothstep(3.0,17.0,speed)))
 	if reverse_engaged:
 		torque = minf(torque,1200.0)
 	if shift_timer>0.0:
