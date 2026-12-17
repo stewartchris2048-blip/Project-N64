@@ -1,4 +1,4 @@
-name: Project Drift v0.1.3 - Build
+name: Project Drift v0.1.4 - Build
 
 on:
   push:
@@ -83,14 +83,14 @@ jobs:
       - name: Upload playable web build
         uses: actions/upload-artifact@v4
         with:
-          name: Project-Drift-v0.1.3-Web
+          name: Project-Drift-v0.1.4-Web
           path: ${{ runner.temp }}/n64-web
       - name: Package Godot source
-        run: git archive --format=zip --prefix=Project-Drift/ -o "$RUNNER_TEMP/Project-Drift-v0.1.3.zip" HEAD
+        run: git archive --format=zip --prefix=Project-Drift/ -o "$RUNNER_TEMP/Project-Drift-v0.1.4.zip" HEAD
       - uses: actions/upload-artifact@v4
         with:
-          name: Project-Drift-v0.1.3-Godot
-          path: ${{ runner.temp }}/Project-Drift-v0.1.3.zip
+          name: Project-Drift-v0.1.4-Godot
+          path: ${{ runner.temp }}/Project-Drift-v0.1.4.zip
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload Pages artifact

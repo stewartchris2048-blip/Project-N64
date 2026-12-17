@@ -428,7 +428,7 @@ func label(parent: Node, pos: Vector2, text_value: String, font: int) -> Label:
 func build_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
-	label(layer,Vector2(7,4),"SWITCHBACK PARK / V0.1.3" if drift_track else "COASTAL CIRCUIT / V0.1.3",10)
+	label(layer,Vector2(7,4),"SWITCHBACK PARK / V0.1.4" if drift_track else "COASTAL CIRCUIT / V0.1.4",10)
 	if car.get("drift_mode"):
 		drift_label = label(layer,Vector2(7,30),"ANGLE 00",10)
 	lap_label = label(layer,Vector2(7,17),"LAP 1",11)
@@ -480,7 +480,8 @@ func _process(delta: float) -> void:
 		var lateral: float = car.linear_velocity.dot(car.global_basis.x)
 		var longitudinal: float = car.linear_velocity.dot(-car.global_basis.z)
 		var angle_deg: float = rad_to_deg(atan2(absf(lateral),maxf(absf(longitudinal),0.5)))
-		drift_label.text = "ANGLE %02d%s" % [roundi(angle_deg),"  HB" if car.get("handbrake") else ""]
+		var arcade: float = absf(float(car.get("arcade_slide")))
+		drift_label.text = "SLIDE %02d%%%s" % [roundi(arcade*100.0),"  HB" if car.get("handbrake") else ""]
 	var steer: float = car.get("steer")
 	wheel.rotation.z = lerpf(wheel.rotation.z,steer*2.4,1.0-exp(-12.0*delta))
 	var upright_forward: Vector3 = -car.global_basis.z

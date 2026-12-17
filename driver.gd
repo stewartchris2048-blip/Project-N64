@@ -37,6 +37,7 @@ var test_controls: Dictionary = {}
 var rear_slip_state: float = 0.0
 var rear_grip_scale: float = 1.0
 var visual_lean: float = 0.0
+var arcade_slide: float = 0.0
 
 func _ready() -> void:
 	drift_mode = bool(get_tree().get_meta("drift_mode",false))
@@ -134,6 +135,7 @@ func reset_car() -> void:
 	smooth_brake = 0.0
 	rear_slip_state = 0.0
 	rear_grip_scale = 1.0
+	arcade_slide = 0.0
 	omega = [0.0,0.0,0.0,0.0]
 	compression = [0.0,0.0,0.0,0.0]
 	gear = 0
@@ -336,6 +338,14 @@ func _physics_process(delta: float) -> void:
 		var yaw_rate: float = angular_velocity.dot(Vector3.UP)
 		var yaw_gain: float = (lerpf(0.85+recovery*1.4,0.10,drift_active)+severe_slide*1.8) if drift_mode else 2.8
 		apply_torque(Vector3.UP*clampf(-yaw_rate*inertia.y*yaw_gain,-6500.0,6500.0)*support)
+	# Stylized game-only directional lag, controlled by the arcade animation.
+	if drift_mode and grounded>=2 and absf(arcade_slide)>0.04:
+		var game_motion := Vector3(linear_velocity.x,0.0,linear_velocity.z)
+		var game_forward := Vector3(forward.x,0.0,forward.z).normalized()
+		if game_motion.dot(game_forward)>0.0:
+			var game_direction := game_forward.rotated(Vector3.UP,-arcade_slide*0.45)
+			var game_offset := game_direction*game_motion.length()-game_motion
+			apply_central_force(game_offset.limit_length(3.0)*mass*0.65)
 	# Aerodynamic drag and rolling resistance do not act as sideways speed governors.
 	var air: Vector3 = Vector3(linear_velocity.x,0,linear_velocity.z)
 	if air.length()>0.01:
@@ -346,7 +356,18 @@ func _physics_process(delta: float) -> void:
 		apply_central_force(-forward_flat*clampf(rolling*120.0,-mass*9.81*0.013,mass*9.81*0.013))
 		apply_central_force(Vector3.DOWN*minf(speed*speed*(0.16 if drift_mode else 0.45),2200.0))
 	# Exaggerated cosmetic lean for arcade feedback, independent of tire forces.
+	# Fictional arcade slide presentation: a deliberate game animation, not a tire model.
+	var slide_target: float = 0.0
+	if drift_mode and grounded>=2 and not reverse_engaged:
+		slide_target = steer*smoothstep(0.25,0.70,absf(steer))*smoothstep(0.08,0.55,smooth_throttle)*smoothstep(0.5,4.0,speed)
+	arcade_slide = lerpf(arcade_slide,slide_target,1.0-exp(-delta*5.0))
 	visual_lean = lerpf(visual_lean,-steer*0.035,1.0-exp(-delta*5.0))
+	model.rotation.y = arcade_slide*0.55
+	for pivot in wheel_pivots:
+		var index: int = wheel_pivots.find(pivot)
+		var rest: Vector3 = OFFSETS[index]-Vector3.UP*(ride-compression[index])
+		pivot.position = rest.rotated(Vector3.UP,arcade_slide*0.55)
+		pivot.rotation.y = steering_angles[index]+arcade_slide*0.55
 	model.rotation.z = visual_lean
 	if global_position.y < -8.0:
 		reset_car()
