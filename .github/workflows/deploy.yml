@@ -1,4 +1,4 @@
-name: Project N64 Flight v0.13.1 - Build and Deploy
+name: Desert Miles v0.1.0 - Build and Deploy
 
 on:
   push:
@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
   pages: write
   id-token: write
 
@@ -44,94 +44,31 @@ jobs:
           install -m 755 "/tmp/godot-bin/Godot_v${GODOT_RELEASE}_linux.x86_64" "$HOME/.local/bin/godot"
           curl -fL --retry 3 "$base/Godot_v${GODOT_RELEASE}_export_templates.tpz" -o /tmp/templates.tpz
           unzip -j -o /tmp/templates.tpz 'templates/web*.zip' -d "$HOME/.local/share/godot/export_templates/$GODOT_VERSION.stable"
-      - name: Fetch public Earth imagery (optional)
-        shell: bash
-        run: |
-          mkdir -p WorldAssets
-          if [ ! -s WorldAssets/BlueMarble.png ]; then
-            if curl -fL --retry 2 --max-time 30 'https://assets.science.nasa.gov/content/dam/science/cds/svs/a000000/a002900/a002915/bluemarble-2048.png' -o /tmp/blue-marble.png && python3 -c 'import struct; d=open("/tmp/blue-marble.png","rb").read(24); assert d[:8]==b"\x89PNG\r\n\x1a\n"; assert struct.unpack(">II",d[16:24])==(2048,1024)'; then
-              mv /tmp/blue-marble.png WorldAssets/BlueMarble.png
-            else
-              echo "NASA image unavailable; globe fallback will remain available."
-            fi
-          fi
-      - name: Bake missing editable aircraft scenes
-        shell: bash
-        run: |
-          set -euo pipefail
-          "$HOME/.local/bin/godot" --headless --path . --script res://tools/bake_aircraft.gd 2>&1 | tee /tmp/bake.log
-          ! grep -E 'SCRIPT ERROR|Parse Error|ERROR:' /tmp/bake.log
-          for model in C172 Airliner737 BusinessJet TwinProp RegionalJet JumboJet FalconX DeltaX AuroraX SuperJumbo; do
-            test -s "AircraftModels/$model.tscn"
-          done
-      - name: Package editable Godot project
-        shell: bash
-        run: |
-          set -euo pipefail
-          git add AircraftModels WorldAssets
-          mkdir -p "$RUNNER_TEMP/Project-N64-v0.13.1"
-          git ls-files -z | tar --null -T - -cf - | tar -xf - -C "$RUNNER_TEMP/Project-N64-v0.13.1"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Project-N64-v0.13.1-Editable-Godot
-          path: ${{ runner.temp }}/Project-N64-v0.13.1/
-          include-hidden-files: true
-          retention-days: 30
       - name: Import and smoke test
         shell: bash
         run: |
           set -euo pipefail
-          "$HOME/.local/bin/godot" --version
-          "$HOME/.local/bin/godot" --headless --path . --script res://wreck_effect.gd --check-only 2>&1 | tee /tmp/wreck-parse.log
-          ! grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/wreck-parse.log
-          "$HOME/.local/bin/godot" --headless --path . --script res://aircraft.gd --check-only 2>&1 | tee /tmp/aircraft-parse.log
-          ! grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/aircraft-parse.log
-          "$HOME/.local/bin/godot" --headless --path . --script res://airliner.gd --check-only 2>&1 | tee /tmp/jet-parse.log
-          ! grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/jet-parse.log
-          "$HOME/.local/bin/godot" --headless --path . --script res://business_jet.gd --check-only 2>&1 | tee /tmp/bizjet-parse.log
-          ! grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/bizjet-parse.log
-          "$HOME/.local/bin/godot" --headless --path . --editor --import 2>&1 | tee /tmp/import.log
-          ! grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/import.log
-          "$HOME/.local/bin/godot" --headless --path . --quit-after 120 2>&1 | tee /tmp/smoke.log
-          ! grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/smoke.log
-      - name: Flight simulation tests
-        shell: bash
-        run: |
-          set -euo pipefail
-          "$HOME/.local/bin/godot" --headless --path . --fixed-fps 60 --script res://tests/flight_test.gd 2>&1 | tee /tmp/flight.log
-          ! grep -E 'SCRIPT ERROR|Parse Error|ERROR:' /tmp/flight.log
-          "$HOME/.local/bin/godot" --headless --path . --fixed-fps 60 --script res://tests/contact_test.gd 2>&1 | tee /tmp/contact.log
-          ! grep -E 'SCRIPT ERROR|Parse Error|ERROR:' /tmp/contact.log
-      - name: Commit editable aircraft scenes
-        shell: bash
-        run: |
-          set -euo pipefail
-          git add AircraftModels WorldAssets
-          if ! git diff --cached --quiet; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git commit -m "Save editable aircraft model scenes"
-            git push origin HEAD:main
-          fi
+          "$HOME/.local/bin/godot" --headless --path road-trip --editor --import 2>&1 | tee /tmp/road-import.log
+          ! grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/road-import.log
+          "$HOME/.local/bin/godot" --headless --path road-trip --quit-after 120 2>&1 | tee /tmp/road-smoke.log
+          ! grep -E 'SCRIPT ERROR|Parse Error|ERROR:' /tmp/road-smoke.log
+          timeout 45 "$HOME/.local/bin/godot" --headless --path road-trip --script res://tests/smoke.gd 2>&1 | tee /tmp/road-test.log
+          ! grep -E 'SCRIPT ERROR|Parse Error|ERROR:' /tmp/road-test.log
       - name: Export Web
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/n64-web"
           out="$RUNNER_TEMP/n64-web"
-          version="$(sed -n 's/^config\/version="\([^"]*\)"/\1/p' project.godot)"
-          test -n "$version"
-          base="game-v$version-${GITHUB_SHA:0:12}"
-          "$HOME/.local/bin/godot" --headless --path . --export-release Web "$out/$base.html"
+          mkdir -p "$out"
+          base="desert-miles-v0.1.0-${GITHUB_SHA:0:12}"
+          "$HOME/.local/bin/godot" --headless --path road-trip --export-release Web "$out/$base.html"
           test -s "$out/$base.html"
           test -s "$out/$base.wasm"
           test -s "$out/$base.pck"
-          grep -F "$base" "$out/$base.html"
           cp "$out/$base.html" "$out/index.html"
-          git archive --format=zip --prefix=Project-N64-v0.13.1/ -o "$out/Project-N64-v0.13.1-Godot.zip" HEAD
+          git archive --format=zip --prefix=Desert-Miles/ -o "$out/Desert-Miles-v0.1.0-Godot.zip" HEAD:road-trip
           printf '%s\n' "$base" > "$out/build.txt"
-          echo "Direct build URL: https://stewartchris2048-blip.github.io/Project-N64/$base.html" >> "$GITHUB_STEP_SUMMARY"
-          touch "$RUNNER_TEMP/n64-web/.nojekyll"
+          touch "$out/.nojekyll"
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload Pages artifact
