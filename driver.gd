@@ -195,7 +195,7 @@ func _physics_process(delta: float) -> void:
 			target_speed = -9.0*smooth_brake if reverse_engaged else 0.0
 		if handbrake:
 			target_speed *= 0.68
-		var speed_rate: float = 12.0 if absf(target_speed)>absf(game_speed) else 8.0
+		var speed_rate: float = lerpf(6.0,3.0,smoothstep(0.0,38.0,absf(game_speed))) if absf(target_speed)>absf(game_speed) else 3.0
 		if smooth_brake>0.05:
 			speed_rate = 24.0
 		game_speed = move_toward(game_speed,target_speed,speed_rate*delta)
