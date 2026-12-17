@@ -66,10 +66,19 @@ jobs:
           timeout 60 "$HOME/.local/bin/godot" --headless --path . --script res://tests/weather_test.gd 2>&1 | tee /tmp/weather-test.log
           ! grep -E 'SCRIPT ERROR|Parse Error|ERROR:' /tmp/weather-test.log
           grep -F 'Weather checks passed' /tmp/weather-test.log
-          "$HOME/.local/bin/godot" --headless --path . --export-release Web "$out/index.html"
+          version="$(sed -n 's/^config\/version="\([^"]*\)"/\1/p' project.godot)"
+          test -n "$version"
+          base="flight-v$version-${GITHUB_SHA:0:12}"
+          "$HOME/.local/bin/godot" --headless --path . --export-release Web "$out/$base.html"
+          test -s "$out/$base.pck"
+          test -s "$out/$base.wasm"
+          grep -F "$base" "$out/$base.html"
+          cp "$out/$base.html" "$out/index.html"
+          printf '%s\n' "$base" > "$out/build.txt"
+          echo "Direct flight URL: https://stewartchris2048-blip.github.io/Project-N64/$base.html" >> "$GITHUB_STEP_SUMMARY"
           "$HOME/.local/bin/godot" --headless --path road-trip --editor --import
           "$HOME/.local/bin/godot" --headless --path road-trip --export-release Web "$out/desert-miles/index.html"
-          test -s "$out/index.pck"
+          test -s "$out/$base.pck"
           test -s "$out/desert-miles/index.pck"
           touch "$out/.nojekyll"
       - uses: actions/configure-pages@v5
