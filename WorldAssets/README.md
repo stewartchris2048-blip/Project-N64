@@ -1,0 +1,1 @@
+NASA Blue Marble global composite (2048 x 1024), Reto Stockli (NASA/GSFC), NASA Scientific Visualization Studio. https://science.nasa.gov/svs/blue-marble-a-seamless-image-mosaic-of-the-earth-wms/ . Build fetches the public image if missing. Optional educational globe view, not live imagery or terrain/navigation data.

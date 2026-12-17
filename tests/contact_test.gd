@@ -47,6 +47,7 @@ func run() -> void:
 				found_shell = true
 		check(found_shell,"Original full shell mesh retained")
 		check(effect.get("cosmetic_panels").size()>0,"Cosmetic parts available")
+		check(effect.get("large_visual_panels").size()>0,"Larger cosmetic meshes available")
 		check(is_equal_approx((effect.get("visual_velocity") as Vector3).length(),40.0),"Visual transition preserves planar motion")
 		check(not plane.get("exterior").visible,"Intact mesh hidden")
 		var initial_focus: Vector3 = effect.get("focus")

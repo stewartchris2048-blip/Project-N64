@@ -128,7 +128,9 @@ func run() -> void:
 	world.call("orbit_by",TAU+0.7,0.4)
 	check(bool(world.get("orbit_mode")),"Orbit mode active")
 	check(absf(float(world.get("orbit_azimuth")))<=PI,"Orbit wraps without angular limit")
+	world.get("altitude_input").value = 5000.0
 	world.call("start_flight")
+	check(float(world.get("plane").position.y)>1500.0,"Custom practice height")
 	check(not bool(world.get("orbit_mode")),"Launch restores chase view")
 	world.queue_free()
 	await process_frame

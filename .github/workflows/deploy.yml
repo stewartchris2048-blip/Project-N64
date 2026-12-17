@@ -1,4 +1,4 @@
-name: Project N64 Flight v0.12.0 - Build and Deploy
+name: Project N64 Flight v0.13.0 - Build and Deploy
 
 on:
   push:
@@ -44,6 +44,17 @@ jobs:
           install -m 755 "/tmp/godot-bin/Godot_v${GODOT_RELEASE}_linux.x86_64" "$HOME/.local/bin/godot"
           curl -fL --retry 3 "$base/Godot_v${GODOT_RELEASE}_export_templates.tpz" -o /tmp/templates.tpz
           unzip -j -o /tmp/templates.tpz 'templates/web*.zip' -d "$HOME/.local/share/godot/export_templates/$GODOT_VERSION.stable"
+      - name: Fetch public Earth imagery (optional)
+        shell: bash
+        run: |
+          mkdir -p WorldAssets
+          if [ ! -s WorldAssets/BlueMarble.png ]; then
+            if curl -fL --retry 2 --max-time 30 'https://assets.science.nasa.gov/content/dam/science/cds/svs/a000000/a002900/a002915/bluemarble-2048.png' -o /tmp/blue-marble.png && python3 -c 'import struct; d=open("/tmp/blue-marble.png","rb").read(24); assert d[:8]==b"\x89PNG\r\n\x1a\n"; assert struct.unpack(">II",d[16:24])==(2048,1024)'; then
+              mv /tmp/blue-marble.png WorldAssets/BlueMarble.png
+            else
+              echo "NASA image unavailable; globe fallback will remain available."
+            fi
+          fi
       - name: Bake missing editable aircraft scenes
         shell: bash
         run: |
@@ -57,13 +68,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          git add AircraftModels
-          mkdir -p "$RUNNER_TEMP/Project-N64-v0.12.0"
-          git ls-files -z | tar --null -T - -cf - | tar -xf - -C "$RUNNER_TEMP/Project-N64-v0.12.0"
+          git add AircraftModels WorldAssets
+          mkdir -p "$RUNNER_TEMP/Project-N64-v0.13.0"
+          git ls-files -z | tar --null -T - -cf - | tar -xf - -C "$RUNNER_TEMP/Project-N64-v0.13.0"
       - uses: actions/upload-artifact@v4
         with:
-          name: Project-N64-v0.12.0-Editable-Godot
-          path: ${{ runner.temp }}/Project-N64-v0.12.0/
+          name: Project-N64-v0.13.0-Editable-Godot
+          path: ${{ runner.temp }}/Project-N64-v0.13.0/
           include-hidden-files: true
           retention-days: 30
       - name: Import and smoke test
@@ -95,7 +106,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          git add AircraftModels
+          git add AircraftModels WorldAssets
           if ! git diff --cached --quiet; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -117,7 +128,7 @@ jobs:
           test -s "$out/$base.pck"
           grep -F "$base" "$out/$base.html"
           cp "$out/$base.html" "$out/index.html"
-          git archive --format=zip --prefix=Project-N64-v0.12.0/ -o "$out/Project-N64-v0.12.0-Godot.zip" HEAD
+          git archive --format=zip --prefix=Project-N64-v0.13.0/ -o "$out/Project-N64-v0.13.0-Godot.zip" HEAD
           printf '%s\n' "$base" > "$out/build.txt"
           echo "Direct build URL: https://stewartchris2048-blip.github.io/Project-N64/$base.html" >> "$GITHUB_STEP_SUMMARY"
           touch "$RUNNER_TEMP/n64-web/.nojekyll"

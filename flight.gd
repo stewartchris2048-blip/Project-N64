@@ -5,6 +5,7 @@ const BUSINESS_JET = preload("res://business_jet.gd")
 const EXTRA = preload("res://extra_aircraft.gd")
 const REGION = preload("res://region_world.gd")
 const SUPERJUMBO = preload("res://superjumbo.gd")
+const GLOBE = preload("res://globe_view.gd")
 const AIRCRAFT_COUNT: int = 10
 const AIRCRAFT_NAMES: Array[String] = ["C172","737-800","BUSINESS JET","TWIN PROP","REGIONAL","JUMBO","FALCON-X","DELTA-X","AURORA-X","SUPERJUMBO"]
 var plane: Node3D
@@ -35,6 +36,8 @@ var damage_label: Label
 var graphics_high: bool = true
 var sun_light: DirectionalLight3D
 var last_camera_anchor: Vector3 = Vector3.ZERO
+var altitude_input: SpinBox
+var globe_view: CanvasLayer
 
 func mat(c: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -115,8 +118,28 @@ func choose_aircraft(index: int) -> void:
 	spawn_aircraft()
 	update_menu()
 
+func open_globe() -> void:
+	if is_instance_valid(globe_view):
+		return
+	globe_view = GLOBE.new()
+	add_child(globe_view)
+	globe_view.call("setup",graphics_high)
+	globe_view.connect("closed",close_globe)
+	menu_layer.visible = false
+
+func close_globe() -> void:
+	if is_instance_valid(globe_view):
+		globe_view.queue_free()
+	globe_view = null
+	menu_layer.visible = true
+	camera_snap = true
+
 func reset_flight(airborne: bool = false) -> void:
 	plane.call("reset",airborne)
+	if airborne and is_instance_valid(altitude_input):
+		plane.position.y = (float(altitude_input.value)*0.3048+float(plane.get("ground_height"))) if altitude_input.value>0.0 else 260.0
+		plane.set("last_clearance",plane.call("clearance"))
+	plane.reset_physics_interpolation()
 	plane.get("exterior").visible = not cockpit_mode
 	cockpit_geo.visible = cockpit_mode
 	camera_snap = true
@@ -126,7 +149,7 @@ func start_flight() -> void:
 	orbit_mode = false
 	menu_layer.visible = false
 	hud_layer.visible = true
-	reset_flight(false)
+	reset_flight(is_instance_valid(altitude_input) and altitude_input.value>0.0)
 	plane.set_physics_process(true)
 	var audio: AudioStreamPlayer = plane.get("engine_audio")
 	if audio!=null and not audio.playing:
@@ -163,6 +186,24 @@ func build_selector() -> void:
 	panel(menu_layer,Vector2(12,12),Vector2(300,55))
 	label(menu_layer,Vector2(20,16),"AIRCRAFT SELECTION",12)
 	choice_label = label(menu_layer,Vector2(20,34),"",15)
+	panel(menu_layer,Vector2(360,12),Vector2(268,70))
+	label(menu_layer,Vector2(368,16),"START HEIGHT (FT) / 0 = RUNWAY",10)
+	altitude_input = SpinBox.new()
+	altitude_input.position = Vector2(368,31)
+	altitude_input.size = Vector2(145,30)
+	altitude_input.min_value = 0.0
+	altitude_input.max_value = 40000.0
+	altitude_input.step = 100.0
+	altitude_input.value = 0.0
+	altitude_input.get_line_edit().add_theme_font_size_override("font_size",12)
+	menu_layer.add_child(altitude_input)
+	var globe_button := Button.new()
+	globe_button.text = "EARTH VIEW"
+	globe_button.position = Vector2(517,31)
+	globe_button.size = Vector2(104,30)
+	globe_button.add_theme_font_size_override("font_size",10)
+	globe_button.pressed.connect(open_globe)
+	menu_layer.add_child(globe_button)
 	panel(menu_layer,Vector2(12,268),Vector2(616,80))
 	for i in range(AIRCRAFT_COUNT):
 		var choice := Button.new()
@@ -260,9 +301,9 @@ func build_world() -> void:
 	sun_light = sun
 	add_child(sun)
 	var water := mat(Color("#4f8ea6"))
-	var grass := textured(Color("#81935e"),0.055,0.32)
-	var field := textured(Color("#939d67"),0.09,0.26)
-	var asphalt := textured(Color("#575b60"),0.30,0.20)
+	var grass := textured(Color("#81935e"),0.024,0.16)
+	var field := textured(Color("#939d67"),0.035,0.16)
+	var asphalt := textured(Color("#575b60"),0.08,0.09)
 	var concrete := textured(Color("#a2a39b"),0.20,0.18)
 	asphalt.cull_mode = BaseMaterial3D.CULL_DISABLED
 	concrete.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -272,8 +313,15 @@ func build_world() -> void:
 	var glass := mat(Color("#355367"))
 	var yellow := mat(Color("#e9bc55"))
 	var dark := mat(Color("#31383d"))
-	box(self,Vector3(0,-1.2,0),Vector3(160000,1,160000),water)
-	box(self,Vector3(-130,-0.72,-650),Vector3(44000,1,56000),grass)
+	# Split giant ground surfaces into modest tiles for culling and stable rendering.
+	for x in range(-4,4):
+		for z in range(-4,4):
+			var tile := box(self,Vector3((float(x)+0.5)*20000.0,-1.2,(float(z)+0.5)*20000.0),Vector3(20000,1,20000),water)
+			tile.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for x in range(8):
+		for z in range(8):
+			var tile := box(self,Vector3(-22130.0+(float(x)+0.5)*5500.0,-0.72,-28650.0+(float(z)+0.5)*7000.0),Vector3(5500,1,7000),grass)
+			tile.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var rects: Array[Rect2] = [
 		Rect2(25,-410,175,360),
 		Rect2(48,-2250,18,2140),
@@ -366,8 +414,9 @@ func build_world() -> void:
 func build_cameras() -> void:
 	chase = Camera3D.new()
 	chase.fov = 64.0
-	chase.near = 1.2
-	chase.far = 16000.0
+	chase.near = 2.0
+	chase.far = 10000.0
+	chase.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(chase)
 	chase.position = plane.global_position+plane.global_basis.z*float(plane.get("chase_distance"))+Vector3.UP*float(plane.get("chase_height"))
 	chase.look_at(plane.global_position)
@@ -376,7 +425,7 @@ func build_cameras() -> void:
 	cockpit.position = Vector3(-0.23,0.48,-0.16)
 	cockpit.fov = 81.0
 	cockpit.near = 0.18
-	cockpit.far = 12000.0
+	cockpit.far = 8000.0
 	plane.add_child(cockpit)
 	cockpit_geo = Node3D.new()
 	plane.add_child(cockpit_geo)
@@ -488,7 +537,7 @@ func build_hud() -> void:
 	hud_layer.scale = Vector2(2,2)
 	add_child(hud_layer)
 	panel(hud_layer,Vector2(8,8),Vector2(156,86))
-	label(hud_layer,Vector2(14,10),"PROJECT N64  /  V0.12.0",10)
+	label(hud_layer,Vector2(14,10),"PROJECT N64  /  V0.13.0",10)
 	hud = label(hud_layer,Vector2(14,24),"",12)
 	hud.add_theme_constant_override("line_spacing",0)
 	panel(hud_layer,Vector2(491,8),Vector2(141,73))
@@ -552,6 +601,8 @@ func cycle_flaps() -> void:
 	plane.set("flap_index",(int(plane.get("flap_index"))+1)%3)
 
 func _unhandled_input(event: InputEvent) -> void:
+	if is_instance_valid(globe_view):
+		return
 	if event is InputEventMouseMotion and orbit_drag:
 		orbit_by(-event.relative.x*0.009,event.relative.y*0.009)
 		get_viewport().set_input_as_handled()
@@ -598,6 +649,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_MINUS,KEY_KP_SUBTRACT: adjust_zoom(0.12)
 
 func _process(delta: float) -> void:
+	if is_instance_valid(globe_view):
+		return
 	if orbit_drag and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
 		orbit_drag = false
 	if not selecting:
@@ -618,20 +671,22 @@ func _process(delta: float) -> void:
 	var speed: float = plane.call("speed_mps")
 	var distance: float = float(plane.get("chase_distance"))*zoom
 	var height: float = float(plane.get("chase_height"))*zoom
-	var target: Vector3 = plane.global_position+plane.global_basis.z*distance+Vector3.UP*height
+	var render_pose: Transform3D = plane.get_global_transform_interpolated()
+	var render_anchor: Vector3 = render_pose.origin
+	var target: Vector3 = render_anchor+render_pose.basis.z*distance+Vector3.UP*height
 	if orbit_mode:
 		var direction := Vector3(sin(orbit_azimuth)*cos(orbit_elevation),sin(orbit_elevation),cos(orbit_azimuth)*cos(orbit_elevation))
-		target = plane.global_position+direction*distance
+		target = render_anchor+direction*distance
 	target.y = maxf(target.y,1.6)
 	# Follow translation immediately; smooth only the relative camera offset.
-	var anchor: Vector3 = plane.global_position
+	var anchor: Vector3 = render_anchor
 	var old_offset: Vector3 = chase.global_position-last_camera_anchor
 	chase.global_position = target if camera_snap else anchor+old_offset.lerp(target-anchor,1.0-exp(-delta*7.0))
 	last_camera_anchor = anchor
 	chase.global_position.y = maxf(chase.global_position.y,1.6)
 	camera_snap = false
 	cockpit.fov = clampf(81.0*zoom,45.0,100.0)
-	var aim: Vector3 = plane.global_position if orbit_mode else plane.global_position-plane.global_basis.z*distance*0.18
+	var aim: Vector3 = render_anchor if orbit_mode else render_anchor-render_pose.basis.z*distance*0.18
 	if chase.global_position.distance_to(aim)>0.1:
 		var look_direction: Vector3 = (aim-chase.global_position).normalized()
 		var camera_up: Vector3 = Vector3.FORWARD if absf(look_direction.dot(Vector3.UP))>0.995 else Vector3.UP

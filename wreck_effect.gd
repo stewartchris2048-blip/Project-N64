@@ -19,6 +19,7 @@ var visual_materials: Array[StandardMaterial3D] = []
 var initial_tints: Array[Color] = []
 var cosmetic_panels: Array[MeshInstance3D] = []
 var released_panels: int = 0
+var large_visual_panels: Array[MeshInstance3D] = []
 
 # Select decorative scene panels only. This is a scripted visual effect,
 # independent of aircraft speed, contact location, or failure mechanics.
@@ -30,9 +31,9 @@ func is_cosmetic_panel(source: MeshInstance3D) -> bool:
 	return role.begins_with("Flap_") or role.begins_with("Spoiler_") or role.ends_with("Aileron")
 
 func release_visual_panel() -> void:
-	if cosmetic_panels.is_empty():
+	if cosmetic_panels.is_empty() and (released_panels!=0 or large_visual_panels.is_empty()):
 		return
-	var panel: MeshInstance3D = cosmetic_panels.pop_front()
+	var panel: MeshInstance3D = large_visual_panels.pop_front() if released_panels==0 and not large_visual_panels.is_empty() else cosmetic_panels.pop_front()
 	if not is_instance_valid(panel):
 		return
 	# Leave a separate cosmetic mesh at the current visual position.
@@ -41,6 +42,8 @@ func release_visual_panel() -> void:
 	var bounds: AABB = panel.mesh.get_aabb()
 	var low: float = piece_low(panel,bounds)
 	panel.global_position.y += floor_y-low
+	# Artistic offset makes the discarded mesh visible beside the main model.
+	panel.global_position += core.global_basis.x*(effect_size*1.5 if released_panels%2==0 else -effect_size*1.5)
 	released_panels += 1
 
 
@@ -94,6 +97,9 @@ func begin(aircraft: Node3D, sources: Array[MeshInstance3D], _span: float, lengt
 		copy.transform = relative
 		if is_cosmetic_panel(source):
 			cosmetic_panels.append(copy)
+		# Select one authored visual mesh by its scene name, not impact data.
+		if str(source.name).contains("Wing_"):
+			large_visual_panels.append(copy)
 	for i in range(groups.size()):
 		var group: Node3D = groups[i]
 		if group.get_child_count()==0:
@@ -125,6 +131,7 @@ func begin(aircraft: Node3D, sources: Array[MeshInstance3D], _span: float, lengt
 	if is_instance_valid(core):
 		focus = core.global_position
 	cosmetic_panels.shuffle()
+	large_visual_panels.shuffle()
 	setup_effects()
 
 func piece_low(node: Node3D, bounds: AABB) -> float:
@@ -169,7 +176,7 @@ func setup_effects() -> void:
 func step(delta: float) -> void:
 	elapsed += delta
 	# A small, variable number of cosmetic panels are left behind over time.
-	var visual_count: int = 1+posmod(int(rng.seed),2)
+	var visual_count: int = 2+posmod(int(rng.seed),2)
 	if released_panels<visual_count and elapsed>0.4+float(released_panels)*0.85:
 		release_visual_panel()
 	# Non-graphic cosmetic wear eases in; no change to movement or structural simulation.

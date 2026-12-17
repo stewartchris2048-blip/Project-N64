@@ -2,7 +2,7 @@ config_version=5
 
 [application]
 config/name="Project N64: Flight Simulator"
-config/version="0.12.0"
+config/version="0.13.0"
 run/main_scene="res://flight.tscn"
 config/features=PackedStringArray("4.5", "GL Compatibility")
 
@@ -24,4 +24,5 @@ environment/defaults/default_clear_color=Color(0.09, 0.13, 0.18, 1)
 
 [physics]
 common/physics_ticks_per_second=60
+common/physics_interpolation=true
 common/max_physics_steps_per_frame=8
