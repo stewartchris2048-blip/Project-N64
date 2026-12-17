@@ -39,27 +39,18 @@ func build_model() -> void:
 		skin_panel(exterior,fuselage_sections,s,0.48,-6.1,0.38,0.75,glass,true)
 		wing(exterior,s,0.65,3.8,-2.25,-0.9,3.7,2.5,-0.43,0.23,ivory)
 		wing(exterior,s,3.8,7.55,-0.9,1.3,2.5,0.95,-0.38,0.17,ivory)
-		var tip := box(exterior,Vector3(s*7.53,0.05,1.66),Vector3(0.10,0.75,0.65),charcoal)
+		var tip := box(exterior,Vector3(s*7.48,-0.03,1.66),Vector3(0.20,0.79,0.65),charcoal)
 		tip.rotation.z = -s*0.15
 		box(exterior,Vector3(s*7.57,0.36,1.52),Vector3(0.13,0.12,0.22),material(Color("#c83f39") if s<0.0 else Color("#42a96e")))
 		wing(exterior,s,0.10,2.8,5.15,6.6,1.9,0.65,3.02,0.11,ivory)
-		var a := Node3D.new()
-		a.position = Vector3(s*5.6,-0.33,1.75)
-		exterior.add_child(a)
-		box(a,Vector3(0,0,0.25),Vector3(2.45,0.075,0.48),metal)
+		var a := attached_panel(s,4.15,7.25,-0.695,1.124,2.36,1.074,-0.375,-0.333,0.085,0.69,1.02,metal)
 		if s<0.0:
 			aileron_l = a
 		else:
 			aileron_r = a
-		var flap := Node3D.new()
-		flap.position = Vector3(s*2.25,-0.40,0.97)
-		exterior.add_child(flap)
-		box(flap,Vector3(0,0,0.34),Vector3(2.6,0.09,0.66),ivory)
+		var flap := attached_panel(s,0.95,3.65,-2.12,-0.964,3.59,2.56,-0.425,-0.382,0.11,0.70,1.02,ivory)
 		flaps.append(flap)
-		var spoiler := Node3D.new()
-		spoiler.position = Vector3(s*2.9,-0.18,0.17)
-		exterior.add_child(spoiler)
-		box(spoiler,Vector3(0,0,0.22),Vector3(1.75,0.06,0.45),metal)
+		var spoiler := attached_panel(s,1.5,3.45,-1.886,-1.05,3.38,2.63,-0.275,-0.25,0.07,0.32,0.57,metal)
 		spoiler_nodes.append(spoiler)
 		box(exterior,Vector3(s*1.04,0.05,3.4),Vector3(0.58,0.24,1.3),metal)
 		var nacelle := Node3D.new()
@@ -78,7 +69,7 @@ func build_model() -> void:
 			blade.rotation.z = -angle
 		cylinder_at(fan,Vector3(0,0,-0.035),0.12,0.09,metal)
 		# Compact folding gear assembly using the shared animated gear system.
-		gear_leg(Vector3(s*1.75,-0.32,0.65),false,rubber,metal)
+		gear_leg(Vector3(s*1.30,-0.32,0.65),false,rubber,metal)
 		gear_nodes[gear_nodes.size()-1].scale = Vector3(0.70,0.70,0.70)
 	shape(exterior,PackedVector3Array([Vector3(-0.07,0.45,4.2),Vector3(-0.07,3.14,6.1),Vector3(-0.07,3.14,7.05),Vector3(-0.07,0.45,7.8),Vector3(0.07,0.45,4.2),Vector3(0.07,3.14,6.1),Vector3(0.07,3.14,7.05),Vector3(0.07,0.45,7.8)]),[[0,1,2,3],[4,7,6,5],[1,5,6,2],[0,4,5,1],[3,2,6,7]],charcoal)
 	rudder = Node3D.new()

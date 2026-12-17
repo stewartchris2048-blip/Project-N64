@@ -146,37 +146,39 @@ func build_model() -> void:
 		if not delta_style:
 			wing(exterior,s,0.15,2.8,5.4,6.3,2.0,0.7,2.35 if variant==0 else 0.36,0.12,paint)
 		if variant==1 or variant==2:
-			var winglet := box(exterior,Vector3(s*span,wing_y+0.48,1.58),Vector3(0.10,0.93,0.64),accent)
+			var winglet := box(exterior,Vector3(s*(span-0.06),wing_y+0.35,1.58),Vector3(0.20,0.93,0.64),accent)
 			winglet.rotation.z = -s*0.16
 		if jet_style and not delta_style:
 			# Decorative twin fins, no real aircraft performance geometry.
-			var fin := box(exterior,Vector3(s*0.66,0.72,5.85),Vector3(0.16,1.55,1.40),accent)
+			var fin := box(exterior,Vector3(s*0.46,0.50,5.65),Vector3(0.24,1.55,1.40),accent)
 			fin.rotation.z = -s*0.28
-		var a := Node3D.new()
-		var a_z: float = 5.50 if delta_style else (2.87 if jet_style else 1.55)
-		a.position = Vector3(s*span*0.72,wing_y+0.03,a_z)
-		exterior.add_child(a)
-		var surface := box(a,Vector3(0,0,0.04),Vector3(span*0.30,0.10,0.58),accent)
-		surface.rotation.y = -s*(0.12 if delta_style else 0.22)
+		var a: Node3D
+		var flap: Node3D
+		var spoiler: Node3D
+		if jet_style:
+			var root_x: float = 0.15 if delta_style else 0.45
+			var root_z: float = -6.9 if delta_style else -3.0
+			var tip_z: float = 4.2 if delta_style else 1.5
+			var root_c: float = 13.4 if delta_style else 7.8
+			var tip_c: float = 1.65 if delta_style else 1.15
+			a = attached_panel(s,lerpf(root_x,span,0.57),lerpf(root_x,span,0.94),lerpf(root_z,tip_z,0.57),lerpf(root_z,tip_z,0.94),lerpf(root_c,tip_c,0.57),lerpf(root_c,tip_c,0.94),wing_y+0.028,wing_y+0.047,0.09,0.70,1.01,accent)
+			flap = attached_panel(s,lerpf(root_x,span,0.12),lerpf(root_x,span,0.55),lerpf(root_z,tip_z,0.12),lerpf(root_z,tip_z,0.55),lerpf(root_c,tip_c,0.12),lerpf(root_c,tip_c,0.55),wing_y+0.006,wing_y+0.027,0.12,0.72,1.01,paint)
+			spoiler = attached_panel(s,lerpf(root_x,span,0.19),lerpf(root_x,span,0.49),lerpf(root_z,tip_z,0.19),lerpf(root_z,tip_z,0.49),lerpf(root_c,tip_c,0.19),lerpf(root_c,tip_c,0.49),wing_y+0.13,wing_y+0.14,0.09,0.33,0.55,accent)
+		else:
+			a = attached_panel(s,4.1,7.65,-1.22,0.89,2.67,1.10,wing_y+0.01,wing_y+0.045,0.085,0.69,1.015,paint)
+			flap = attached_panel(s,0.9,3.65,-2.31,-1.45,3.89,2.86,wing_y+0.006,wing_y+0.047,0.10,0.69,1.015,paint)
+			spoiler = attached_panel(s,1.3,3.45,-2.18,-1.51,3.74,2.93,wing_y+0.16,wing_y+0.17,0.10,0.32,0.56,accent)
 		if s<0.0:
 			aileron_l = a
 		else:
 			aileron_r = a
-		var flap := Node3D.new()
-		flap.position = Vector3(s*2.1,wing_y,5.85 if delta_style else (3.70 if jet_style else 1.35))
-		exterior.add_child(flap)
-		box(flap,Vector3(0,0,0.25),Vector3(2.5,0.08,0.50),paint)
 		flaps.append(flap)
-		var spoiler := Node3D.new()
-		spoiler.position = Vector3(s*2.3,wing_y+0.12,0.4)
-		exterior.add_child(spoiler)
-		box(spoiler,Vector3(0,0,0.20),Vector3(1.4,0.07,0.42),accent)
 		spoiler_nodes.append(spoiler)
 		if not jet_style:
 			var engines: int = 2 if variant==2 else 1
 			for e in range(engines):
 				var nx: float = s*(2.6+float(e)*2.8)
-				var nz: float = -1.7+float(e)*0.8
+				var nz: float = -1.15+float(e)*1.2
 				var ny: float = wing_y-0.55
 				var pod := Node3D.new()
 				pod.position = Vector3(nx,ny,nz)
@@ -202,8 +204,8 @@ func build_model() -> void:
 						blade.rotation.z = -angle
 		else:
 			# Purely visual exhaust accents on fictional aircraft.
-			cylinder_at(exterior,Vector3(s*0.20,0.18,7.75),0.28,0.3,rubber)
-		gear_leg(Vector3(s*1.25,-0.22,0.8),false,rubber,metal)
+			cylinder_at(exterior,Vector3(s*0.12,0.24,6.95 if delta_style else 7.55),0.28,0.3,rubber)
+		gear_leg(Vector3(s*0.72,-0.22,0.8),false,rubber,metal)
 		gear_nodes[gear_nodes.size()-1].scale = Vector3.ONE*0.78
 		box(exterior,Vector3(s*span,wing_y+0.06,4.6 if delta_style else (1.85 if jet_style else 1.55)),Vector3(0.13,0.12,0.20),material(Color("#c64840") if s<0.0 else Color("#49ae72")))
 	rudder = Node3D.new()

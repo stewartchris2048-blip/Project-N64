@@ -97,26 +97,17 @@ func build_model() -> void:
 		skin_panel(exterior,fuselage_sections,s,0.96,-15.8,0.52,1.0,glass,true)
 		wing(exterior,s,1.35,7.4,-5.4,-2.7,8.1,5.3,-0.75,0.52,silver)
 		wing(exterior,s,7.4,17.2,-2.7,3.8,5.3,1.7,-0.70,0.40,silver)
-		var tip := box(exterior,Vector3(s*17.2,0.36,4.15),Vector3(0.15,1.9,1.2),blue)
+		var tip := box(exterior,Vector3(s*17.15,0.18,4.35),Vector3(0.25,1.9,1.2),blue)
 		tip.rotation.z = -s*0.17
 		wing(exterior,s,0.4,5.8,11.2,14.4,4.7,1.6,0.50,0.23,silver)
-		var a := Node3D.new()
-		a.position = Vector3(s*12.0,-0.61,3.2)
-		exterior.add_child(a)
-		box(a,Vector3(0,0,0.50),Vector3(6.5,0.13,0.98),silver)
+		var a := attached_panel(s,9.2,15.9,-1.50,2.94,4.64,2.18,-0.67,-0.655,0.15,0.69,1.015,silver)
 		if s<0.0:
 			aileron_l = a
 		else:
 			aileron_r = a
-		var flap := Node3D.new()
-		flap.position = Vector3(s*5.0,-0.72,1.60)
-		exterior.add_child(flap)
-		box(flap,Vector3(0,0,0.70),Vector3(5.0,0.18,1.40),silver)
+		var flap := attached_panel(s,2.3,7.15,-4.98,-2.81,7.66,5.42,-0.74,-0.702,0.20,0.69,1.015,silver)
 		flaps.append(flap)
-		var spoiler := Node3D.new()
-		spoiler.position = Vector3(s*5.1,-0.24,-0.35)
-		exterior.add_child(spoiler)
-		box(spoiler,Vector3(0,0,0.38),Vector3(3.2,0.09,0.75),silver)
+		var spoiler := attached_panel(s,3.0,6.8,-4.66,-2.97,7.34,5.58,-0.46,-0.42,0.12,0.30,0.56,silver)
 		spoiler_nodes.append(spoiler)
 		box(exterior,Vector3(s*5.25,-0.65,-4.7),Vector3(0.65,1.3,2.6),silver)
 		loft(exterior,[[-7.4,1.08,1.08,-1.27],[-7.1,1.25,1.18,-1.27],[-5.6,1.25,1.18,-1.27],[-4.1,0.98,0.92,-1.27]],cream)
@@ -134,7 +125,7 @@ func build_model() -> void:
 			var blade := box(fan,Vector3(sin(angle)*0.49,cos(angle)*0.49,0),Vector3(0.13,0.82,0.045),silver)
 			blade.rotation.z = -angle
 		cylinder_at(fan,Vector3(0,0,-0.06),0.27,0.18,silver)
-		gear_leg(Vector3(s*2.65,-0.60,1.3),false,dark,silver)
+		gear_leg(Vector3(s*2.15,-0.60,1.3),false,dark,silver)
 		box(exterior,Vector3(s*17.22,1.32,4.05),Vector3(0.18,0.18,0.30),material(Color("#d44542") if s<0.0 else Color("#43ad76")))
 	shape(exterior,PackedVector3Array([Vector3(-0.14,0.9,9.8),Vector3(-0.14,6.7,14.0),Vector3(-0.14,6.7,16.0),Vector3(-0.14,0.9,17.1),Vector3(0.14,0.9,9.8),Vector3(0.14,6.7,14.0),Vector3(0.14,6.7,16.0),Vector3(0.14,0.9,17.1)]),[[0,1,2,3],[4,7,6,5],[1,5,6,2],[0,4,5,1],[3,2,6,7]],blue)
 	rudder = Node3D.new()

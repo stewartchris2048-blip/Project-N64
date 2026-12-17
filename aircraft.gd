@@ -387,6 +387,32 @@ func wing(parent: Node3D, side: float, root_x: float, tip_x: float, root_z: floa
 	var wing_node: Node = parent.get_child(parent.get_child_count()-1)
 	wing_node.name = ("%sWing_%03d" % ["Left" if side<0.0 else "Right",parent.get_child_count()])
 
+# Editable artwork panels seated against the existing wing mesh.
+# Stations use the same illustrative coordinates as the surrounding mesh.
+func attached_panel(side: float, x0: float, x1: float, z0: float, z1: float, c0: float, c1: float, y0: float, y1: float, thickness: float, start_fraction: float, end_fraction: float, m: Material) -> Node3D:
+	var hinge0 := Vector3(side*x0,y0,z0+c0*start_fraction)
+	var hinge1 := Vector3(side*x1,y1,z1+c1*start_fraction)
+	var pivot := Node3D.new()
+	pivot.position = (hinge0+hinge1)*0.5
+	pivot.rotation.y = -atan2(side*(hinge1.z-hinge0.z),maxf(x1-x0,0.001))
+	exterior.add_child(pivot,true)
+	var inverse: Transform3D = pivot.transform.affine_inverse()
+	var corners := PackedVector3Array([
+		hinge0+Vector3(0,thickness*0.5,-c0*0.045),
+		hinge1+Vector3(0,thickness*0.5,-c1*0.045),
+		Vector3(side*x1,y1+thickness*0.5,z1+c1*end_fraction),
+		Vector3(side*x0,y0+thickness*0.5,z0+c0*end_fraction),
+		hinge0+Vector3(0,-thickness*0.5,-c0*0.045),
+		hinge1+Vector3(0,-thickness*0.5,-c1*0.045),
+		Vector3(side*x1,y1-thickness*0.5,z1+c1*end_fraction),
+		Vector3(side*x0,y0-thickness*0.5,z0+c0*end_fraction)])
+	for i in range(corners.size()):
+		corners[i] = inverse*corners[i]
+	shape(pivot,corners,[[0,1,2,3],[4,7,6,5],[0,4,5,1],[1,5,6,2],[2,6,7,3],[3,7,4,0]],m)
+	pivot.get_child(0).name = "AttachedSurface"
+	pivot.set_meta("fitted_panel",true)
+	return pivot
+
 # Flush decorative patches following the original curved mesh.
 func surface_x(sections: Array, z: float, y: float) -> float:
 	for i in range(sections.size()-1):
@@ -538,18 +564,12 @@ func build_model() -> void:
 		wing(exterior,s,5.12,5.45,-0.63,-0.62,1.10,1.04,0.74,0.15,blue)
 		strut(Vector3(s*0.46,-0.19,0.42),Vector3(s*3.20,0.77,-0.28),metal)
 		wing(exterior,s,0.05,1.70,2.03,2.30,0.78,0.52,0.19,0.08,cream)
-		var a := Node3D.new()
-		a.position = Vector3(s*3.65,0.77,0.41)
-		exterior.add_child(a)
-		box(a,Vector3(0,0,0.15),Vector3(2.45,0.09,0.30),blue)
+		var a := attached_panel(s,2.5,5.05,-0.786,-0.642,1.32,1.08,0.745,0.77,0.065,0.70,1.02,blue)
 		if s<0.0:
 			aileron_l = a
 		else:
 			aileron_r = a
-		var flap := Node3D.new()
-		flap.position = Vector3(s*1.46,0.74,0.47)
-		exterior.add_child(flap)
-		box(flap,Vector3(0,0,0.12),Vector3(1.65,0.09,0.27),cream)
+		var flap := attached_panel(s,0.65,2.45,-0.89,-0.79,1.50,1.33,0.725,0.742,0.075,0.68,1.02,cream)
 		flaps.append(flap)
 		wheel_at(Vector3(s*0.95,-0.84,0.55),0.26,dark,metal)
 		strut(Vector3(s*0.34,-0.28,0.55),Vector3(s*0.95,-0.84,0.55),metal)
@@ -560,9 +580,9 @@ func build_model() -> void:
 	exterior.add_child(rudder)
 	box(rudder,Vector3(0,0,0.16),Vector3(0.10,0.95,0.32),blue)
 	elevator = Node3D.new()
-	elevator.position = Vector3(0,0.22,2.73)
+	elevator.position = Vector3(0,0.22,2.65)
 	exterior.add_child(elevator)
-	box(elevator,Vector3(0,0,0.15),Vector3(3.1,0.08,0.30),blue)
+	box(elevator,Vector3(0,0,0.15),Vector3(3.1,0.10,0.46),blue)
 	wheel_at(Vector3(0,-0.85,-1.50),0.25,dark,metal)
 	strut(Vector3(0,-0.25,-1.5),Vector3(0,-0.85,-1.5),metal)
 	propeller = Node3D.new()

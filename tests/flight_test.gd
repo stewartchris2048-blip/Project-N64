@@ -96,6 +96,9 @@ func run() -> void:
 		check(float(selected.call("clearance"))>=-0.001,"Aircraft selection floor "+str(index))
 		check(not str(selected.get("loaded_model_path")).is_empty(),"Loads editable scene "+str(index))
 		check(not str(selected.get("exterior").scene_file_path).is_empty(),"Packed scene instance "+str(index))
+		check(selected.get("aileron_l").has_meta("fitted_panel") and selected.get("aileron_r").has_meta("fitted_panel"),"Fitted aileron artwork "+str(index))
+		for flap in selected.get("flaps"):
+			check(flap.has_meta("fitted_panel"),"Fitted flap artwork "+str(index))
 		check(selected.get("rear_wheels").size()>=2,"Rear wheel geometry identified "+str(index))
 		selected.call("reset",false)
 		selected.set("pitch",0.20)

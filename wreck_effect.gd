@@ -15,6 +15,8 @@ var focus: Vector3 = Vector3.ZERO
 var floor_y: float = 0.10
 var core: Node3D
 var visual_velocity: Vector3 = Vector3.ZERO
+var visual_materials: Array[StandardMaterial3D] = []
+var initial_tints: Array[Color] = []
 
 func color_material(color: Color, glow: bool = false) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -52,7 +54,16 @@ func begin(aircraft: Node3D, sources: Array[MeshInstance3D], _span: float, lengt
 		var group: Node3D = groups[0]
 		var copy := MeshInstance3D.new()
 		copy.mesh = source.mesh
-		copy.material_override = source.material_override
+		var original: Material = source.material_override
+		if original==null and source.mesh.get_surface_count()>0:
+			original = source.mesh.surface_get_material(0)
+		if original is StandardMaterial3D:
+			var tint := original.duplicate() as StandardMaterial3D
+			copy.material_override = tint
+			visual_materials.append(tint)
+			initial_tints.append(tint.albedo_color)
+		else:
+			copy.material_override = original
 		group.add_child(copy)
 		copy.transform = relative
 	for i in range(groups.size()):
@@ -116,16 +127,22 @@ func setup_effects() -> void:
 	flash.material_override = flash_material
 	add_child(flash)
 	flash.global_position = focus
+	flash.visible = false
 	flash.scale = Vector3.ONE*effect_size*0.35
 	for i in range(26):
 		var puff := MeshInstance3D.new()
 		puff.mesh = smoke_mesh
 		puff.material_override = flame_material if i<8 else smoke_material
 		add_child(puff)
+		puff.visible = false
 		effects.append({"node":puff,"age":rng.randf_range(0.0,1.0),"flame":i<8,"offset":Vector3(rng.randf_range(-1,1),0,rng.randf_range(-1,1))*effect_size})
 
 func step(delta: float) -> void:
 	elapsed += delta
+	# Non-graphic cosmetic wear eases in; no change to movement or structural simulation.
+	var wear: float = smoothstep(0.0,2.2,elapsed)*0.20
+	for i in range(visual_materials.size()):
+		visual_materials[i].albedo_color = initial_tints[i].lerp(Color("#55585e"),wear)
 	var average := Vector3.ZERO
 	for i in range(pieces.size()):
 		var item: Dictionary = pieces[i]
@@ -173,7 +190,7 @@ func step(delta: float) -> void:
 	elif not pieces.is_empty():
 		focus = average/float(pieces.size())
 	if flash!=null:
-		flash.visible = elapsed<0.32
+		flash.visible = false
 		flash.scale = Vector3.ONE*effect_size*(0.35+elapsed*4.0)
 	for i in range(effects.size()):
 		var item: Dictionary = effects[i]
@@ -183,7 +200,7 @@ func step(delta: float) -> void:
 		var age: float = fposmod(float(item["age"])+delta/life,1.0)
 		var offset: Vector3 = item["offset"]
 		node.global_position = Vector3(focus.x,floor_y+effect_size*0.35,focus.z)+offset*(1.0+age*0.7)+Vector3.UP*age*effect_size*(1.5 if flame else 5.0)
-		node.scale = Vector3.ONE*effect_size*(0.15+sin(age*PI)*(0.30 if flame else 0.70))
-		node.visible = elapsed<18.0 if flame else elapsed<25.0
+		node.scale = Vector3.ONE*effect_size*(0.15+sin(age*PI)*(0.30 if flame else 0.70))*smoothstep(0.0,1.1,elapsed)
+		node.visible = (elapsed>0.8 and elapsed<18.0) if flame else (elapsed>0.15 and elapsed<25.0)
 		item["age"] = age
 		effects[i] = item
