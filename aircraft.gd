@@ -55,6 +55,7 @@ var damage: float = 0.0
 var disabled: bool = false
 var damage_spin := Vector3.ZERO
 var contact_flash: float = 0.0
+var landing_assist_time: float = 0.0
 var cosmetic_debris: Array[Dictionary] = []
 var scuff_materials: Array[StandardMaterial3D] = []
 var original_colors: Array[Color] = []
@@ -219,14 +220,20 @@ func solve_ground(was_grounded: bool, delta: float) -> void:
 		var awkward: float = 1.0-clampf(basis.y.dot(Vector3.UP),0.0,1.0)
 		var gear_penalty: float = 1.0-gear_extension if is_jet else 0.0
 		if not was_grounded:
+			# Forgiving game landing assist: settle an upright, gear-down visual model.
+			# This is a gameplay rule, not a physical landing envelope.
+			var assisted: bool = (not is_jet or gear_extension>=0.95) and basis.y.dot(Vector3.UP)>0.85
+			if assisted:
+				landing_assist_time = 0.35
 			# Stylized game damage, independent of any real aircraft limits.
 			var severity: float = clampf(incoming*0.045+awkward*0.55+gear_penalty*0.25-0.09,0.0,1.0)
-			if severity>0.015:
+			if not assisted and severity>0.015:
 				register_contact(severity)
 			if disabled:
 				last_clearance = clearance()
 				return
-			velocity.y = incoming*lerpf(0.08,0.24,clampf(severity,0.0,1.0))
+			# Arcade contacts settle on the floor rather than repeatedly bouncing.
+			velocity.y = 0.0
 			# Preserve horizontal game motion at transition. Ground drag acts over time.
 		else:
 			velocity.y = maxf(velocity.y,0.0)
@@ -608,6 +615,7 @@ func reset(airborne: bool = false) -> void:
 	disabled = false
 	damage_spin = Vector3.ZERO
 	contact_flash = 0.0
+	landing_assist_time = 0.0
 	update_damage_appearance()
 	position = Vector3(0,ground_height,-100.0)
 	velocity = Vector3.ZERO
@@ -653,11 +661,11 @@ func read_attitude() -> void:
 		heading = atan2(basis.z.x,basis.z.z)
 
 func rotate_flight(input: Vector3, authority: float, delta: float) -> void:
-	var response: float = 1.0-exp(-delta*4.0)
+	var response: float = 1.0-exp(-delta*2.8)
 	roll_rate = lerpf(roll_rate,input.y*game_roll*authority,response)
 	pitch_rate = lerpf(pitch_rate,input.x*game_pitch*authority,response)
 	# Rudder is a modest local-axis input, not a direct turn of the travel vector.
-	yaw_rate = lerpf(yaw_rate,input.z*0.12*authority,response)
+	yaw_rate = lerpf(yaw_rate,input.z*0.12*authority,1.0-exp(-delta*1.8))
 	var local_rate := Vector3(pitch_rate,yaw_rate,roll_rate)
 	var amount: float = local_rate.length()*delta
 	if amount>0.000001:
@@ -700,6 +708,7 @@ func speed_mps() -> float:
 
 func _physics_process(delta: float) -> void:
 	contact_flash = move_toward(contact_flash,0.0,delta)
+	landing_assist_time = move_toward(landing_assist_time,0.0,delta)
 	if disabled:
 		damaged_motion(delta)
 		return
@@ -715,7 +724,7 @@ func _physics_process(delta: float) -> void:
 	if on_ground:
 		# Ground steering is gradual and fades as speed increases.
 		var steering_strength: float = smoothstep(0.25,6.0,speed)*lerpf(0.42,0.08,smoothstep(8.0,40.0,speed))
-		yaw_rate = lerpf(yaw_rate,input.z*steering_strength,1.0-exp(-delta*4.0))
+		yaw_rate = lerpf(yaw_rate,input.z*steering_strength,1.0-exp(-delta*2.0))
 		heading = wrapf(heading+yaw_rate*delta,-PI,PI)
 		pitch = clampf(pitch+input.x*delta*0.55*authority,0.0,deg_to_rad(12.0))
 		if absf(input.x)<0.01:
@@ -755,6 +764,9 @@ func _physics_process(delta: float) -> void:
 		var rolling: float = velocity.dot(ground_forward)
 		force -= ground_forward*clampf(rolling*game_mass*0.38,-(ground_braking if brake else ground_roll),(ground_braking if brake else ground_roll))
 	velocity += force/game_mass*delta
+	if on_ground and landing_assist_time>0.0:
+		# Brief game-only settling state; normal control returns automatically.
+		velocity.y = minf(velocity.y,0.0)
 	position += velocity*delta
 	if maxf(absf(position.x),absf(position.z))>79000.0 or absf(position.y)>30000.0 or not position.is_finite():
 		reset(false)

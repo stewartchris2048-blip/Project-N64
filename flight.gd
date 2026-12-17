@@ -484,7 +484,7 @@ func build_hud() -> void:
 	hud_layer.scale = Vector2(2,2)
 	add_child(hud_layer)
 	panel(hud_layer,Vector2(8,8),Vector2(156,86))
-	label(hud_layer,Vector2(14,10),"PROJECT N64  /  V0.11.0",10)
+	label(hud_layer,Vector2(14,10),"PROJECT N64  /  V0.11.1",10)
 	hud = label(hud_layer,Vector2(14,24),"",12)
 	hud.add_theme_constant_override("line_spacing",0)
 	panel(hud_layer,Vector2(491,8),Vector2(141,73))
@@ -635,7 +635,7 @@ func _process(delta: float) -> void:
 	hud.text = "SPD %03d KT\nALT %05d FT\nPWR %03d%%   FLAP %d\nV/S %+05d FPM" % [roundi(speed*1.94384),roundi(maxf(0.0,float(plane.get("last_clearance")))*3.28084),roundi(float(plane.get("throttle"))*100.0),int(plane.get("flap_index")),roundi(climb.y*196.85)]
 	camera_label.text = "COCKPIT" if cockpit_mode else ("ORBIT" if orbit_mode else "CHASE")
 	var damage: float = float(plane.get("damage"))
-	damage_label.text = "RESET: R / B" if plane.get("disabled") else ("DAMAGE %02d%%" % roundi(damage*100.0) if damage>0.0 else "AIRFRAME OK")
+	damage_label.text = "RESET: R / B" if plane.get("disabled") else ("LANDING ASSIST" if float(plane.get("landing_assist_time"))>0.0 else ("DAMAGE %02d%%" % roundi(damage*100.0) if damage>0.0 else "AIRFRAME OK"))
 	damage_label.add_theme_color_override("font_color",Color("#ffba85") if damage>0.0 else Color("#b8d5cb"))
 	status.text = str(plane.get("aircraft_name"))+" / "+("STALL" if plane.get("stalled") else ("GND" if plane.get("on_ground") else "AIR"))
 	systems_label.text = ("GEAR "+("DN" if plane.get("gear_down") else "UP")+("  SPL" if plane.get("spoilers") else "")) if plane.get("is_jet") else "FIXED GEAR"
