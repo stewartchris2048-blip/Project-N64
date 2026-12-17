@@ -39,6 +39,7 @@ var menu_layer: CanvasLayer
 var choice_label: Label
 var systems_label: Label
 var controls_label: Label
+var controls_secondary: Label
 var camera_snap: bool = true
 var orbit_mode: bool = false
 var orbit_azimuth: float = 0.0
@@ -510,7 +511,7 @@ func build_hud() -> void:
 	hud_layer.scale = Vector2(2,2)
 	add_child(hud_layer)
 	panel(hud_layer,Vector2(8,8),Vector2(156,86))
-	label(hud_layer,Vector2(14,10),"PROJECT N64  /  V0.16.0",10)
+	label(hud_layer,Vector2(14,10),"PROJECT N64  /  V0.16.1",10)
 	hud = label(hud_layer,Vector2(14,24),"",12)
 	hud.add_theme_constant_override("line_spacing",0)
 	panel(hud_layer,Vector2(491,8),Vector2(141,73))
@@ -521,7 +522,7 @@ func build_hud() -> void:
 	weather_label = label(hud_layer,Vector2(14,108),"",10)
 	panel(hud_layer,Vector2(8,321),Vector2(624,31))
 	controls_label = label(hud_layer,Vector2(14,322),"W/S pitch  A/D roll  Q/E yaw  Shift/Ctrl power  Drag/arrows: look  K graphics",10)
-	label(hud_layer,Vector2(14,335),"Space brake  F flaps  G gear  B spoilers  C view  V recenter/orbit  +/- zoom  M aircraft",10)
+	controls_secondary = label(hud_layer,Vector2(14,335),"Space brake  F flaps  G gear  B spoilers  C view  V recenter/orbit  +/- zoom  M aircraft",10)
 
 func toggle_graphics() -> void:
 	graphics_high = not graphics_high
@@ -556,7 +557,7 @@ func enable_orbit() -> void:
 	orbit_mode = true
 	if cockpit_mode:
 		cockpit_mode = false
-		plane.get("exterior").visible = not bool(plane.get("disabled"))
+		plane.get("exterior").visible = not is_instance_valid(plane.get("wreck"))
 		cockpit_geo.visible = false
 		chase.make_current()
 
@@ -643,13 +644,18 @@ func _process(delta: float) -> void:
 		if absf(orbit_x)+absf(orbit_y)>0.01:
 			orbit_by(orbit_x*delta*1.8,orbit_y*delta*1.5)
 	var active_pads := Input.get_connected_joypads()
+	if active_pads.is_empty():
+		controls_label.text = "W/S pitch  A/D roll  Q/E yaw  Shift/Ctrl power  Drag/arrows: look  K graphics"
+		controls_secondary.text = "Space brake  F flaps  G gear  B spoilers  C view  V recenter/orbit  +/- zoom  M aircraft"
+	else:
+		controls_label.text = "LS flight  LB/RB yaw  LT/RT power  RS camera  R3 recenter  A brake"
+		controls_secondary.text = "X flaps  Y view  D-pad L/R gear/spoilers  Up/Down zoom  B reset  Back hangar"
 	if not active_pads.is_empty():
 		var pad: int = active_pads[0]
-		if selecting or Input.is_joy_button_pressed(pad,JOY_BUTTON_RIGHT_STICK):
-			var ox: float = Input.get_joy_axis(pad,JOY_AXIS_RIGHT_X)
-			var oy: float = Input.get_joy_axis(pad,JOY_AXIS_RIGHT_Y)
-			if absf(ox)>0.15 or absf(oy)>0.15:
-				orbit_by(-ox*delta*2.1,oy*delta*1.6)
+		var ox: float = Input.get_joy_axis(pad,JOY_AXIS_RIGHT_X)
+		var oy: float = Input.get_joy_axis(pad,JOY_AXIS_RIGHT_Y)
+		if absf(ox)>0.15 or absf(oy)>0.15:
+			orbit_by(-ox*delta*2.1,oy*delta*1.6)
 	if plane.get("disabled") and cockpit_mode:
 		enable_orbit()
 	var speed: float = plane.call("speed_mps")
@@ -699,7 +705,7 @@ func _process(delta: float) -> void:
 		jet_displays[4].text = "FLAP %d" % int(plane.get("flap_index"))
 	if plane.get("disabled"):
 		status.text = "FLIGHT ENDED"
-		plane.get("exterior").visible = false
+		plane.get("exterior").visible = not is_instance_valid(plane.get("wreck"))
 	status.add_theme_color_override("font_color",Color("#ffbc70") if plane.get("stalled") or plane.get("disabled") else Color("#d7f1e3"))
 	if needles.size()==5:
 		needles[0].rotation.z = 2.2-speed*0.055
@@ -710,7 +716,7 @@ func _process(delta: float) -> void:
 	var pads := Input.get_connected_joypads()
 	if not pads.is_empty():
 		var id: int = pads[0]
-		for button in [JOY_BUTTON_Y,JOY_BUTTON_X,JOY_BUTTON_B,JOY_BUTTON_START,JOY_BUTTON_BACK,JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER,JOY_BUTTON_DPAD_UP,JOY_BUTTON_DPAD_DOWN,JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_RIGHT]:
+		for button in [JOY_BUTTON_Y,JOY_BUTTON_X,JOY_BUTTON_B,JOY_BUTTON_START,JOY_BUTTON_BACK,JOY_BUTTON_RIGHT_STICK,JOY_BUTTON_DPAD_UP,JOY_BUTTON_DPAD_DOWN,JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_RIGHT]:
 			var held: bool = Input.is_joy_button_pressed(id,button)
 			if held and not pad_last.get(button,false):
 				if selecting:
@@ -725,8 +731,9 @@ func _process(delta: float) -> void:
 						JOY_BUTTON_B: reset_flight(false)
 						JOY_BUTTON_START: reset_flight(true)
 						JOY_BUTTON_BACK: open_selector()
-						JOY_BUTTON_LEFT_SHOULDER: plane.call("toggle_gear")
-						JOY_BUTTON_RIGHT_SHOULDER: plane.call("toggle_spoilers")
+						JOY_BUTTON_DPAD_LEFT: plane.call("toggle_gear")
+						JOY_BUTTON_DPAD_RIGHT: plane.call("toggle_spoilers")
+						JOY_BUTTON_RIGHT_STICK: toggle_orbit()
 						JOY_BUTTON_DPAD_UP: adjust_zoom(-0.12)
 						JOY_BUTTON_DPAD_DOWN: adjust_zoom(0.12)
 			pad_last[button] = held

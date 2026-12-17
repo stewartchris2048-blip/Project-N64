@@ -228,6 +228,18 @@ func solve_ground(was_grounded: bool, delta: float) -> void:
 	if gap<=CONTACT_SKIN or (was_grounded and velocity.y<=0.0):
 		var incoming: float = maxf(-velocity.y,0.0)
 		global_position.y += CONTACT_SKIN-gap
+		# Non-upright contact ends the arcade flight without replacing the visual pose.
+		# Do not rebuild the orientation from ground-mode Euler angles.
+		if basis.y.dot(Vector3.UP)<=0.85:
+			disabled = true
+			on_ground = true
+			throttle = 0.0
+			velocity = Vector3.ZERO
+			roll_rate = 0.0
+			pitch_rate = 0.0
+			yaw_rate = 0.0
+			last_clearance = clearance()
+			return
 		var awkward: float = 1.0-clampf(basis.y.dot(Vector3.UP),0.0,1.0)
 		var gear_penalty: float = 1.0-gear_extension if is_jet else 0.0
 		if not was_grounded:
@@ -744,13 +756,13 @@ func controls(delta: float) -> Vector3:
 		var id: int = pads[0]
 		var x: float = Input.get_joy_axis(id,JOY_AXIS_LEFT_X)
 		var z: float = Input.get_joy_axis(id,JOY_AXIS_LEFT_Y)
-		var yaw_axis: float = Input.get_joy_axis(id,JOY_AXIS_RIGHT_X)
+		var bumper_yaw: float = float(Input.is_joy_button_pressed(id,JOY_BUTTON_LEFT_SHOULDER))-float(Input.is_joy_button_pressed(id,JOY_BUTTON_RIGHT_SHOULDER))
 		if absf(x)>0.12:
 			r = -x
 		if absf(z)>0.12:
 			p = z
-		if absf(yaw_axis)>0.12 and not Input.is_joy_button_pressed(id,JOY_BUTTON_RIGHT_STICK):
-			y = -yaw_axis
+		if absf(bumper_yaw)>0.01:
+			y = bumper_yaw
 		increase += maxf(0.0,Input.get_joy_axis(id,JOY_AXIS_TRIGGER_RIGHT))-maxf(0.0,Input.get_joy_axis(id,JOY_AXIS_TRIGGER_LEFT))
 		brake = brake or Input.is_joy_button_pressed(id,JOY_BUTTON_A)
 	throttle = clampf(throttle+increase*delta*0.45,0.0,1.0)

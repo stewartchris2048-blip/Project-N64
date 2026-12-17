@@ -204,15 +204,16 @@ func step(delta: float) -> void:
 				v.x = planar.x
 				v.z = planar.z
 				spin *= exp(-delta*2.0)
-				if elapsed>0.35:
-					# Ease onto a stable flat resting pose instead of freezing on an edge.
+				if elapsed>0.35 and node!=core:
+					# Only loose decorative panels use the flat resting pose.
 					var yaw: float = node.global_rotation.y
 					var flat := Basis(Vector3.UP,yaw)
 					node.global_basis = node.global_basis.orthonormalized().slerp(flat,1.0-exp(-delta*1.8))
 					# Keep settling in contact, without artificial bounce at rest.
 					support_piece(node,bounds)
 				if elapsed>2.0 and v.length()<0.25 and spin.length()<0.20:
-					node.global_basis = Basis(Vector3.UP,node.global_rotation.y)
+					if node!=core:
+						node.global_basis = Basis(Vector3.UP,node.global_rotation.y)
 					support_piece(node,bounds)
 					v = Vector3.ZERO
 					spin = Vector3.ZERO
