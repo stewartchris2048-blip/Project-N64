@@ -43,8 +43,8 @@ func build_model() -> void:
 			skin_panel(exterior,sections,s,2.10,z,1.45,0.72,silver,true)
 		skin_panel(exterior,sections,s,-1.72,0.0,0.32,42.0,blue)
 		skin_panel(exterior,sections,s,1.18,-30.9,0.65,1.50,glass,true)
-		wing(exterior,s,2.1,15.0,-10.0,-5.2,17.0,10.4,-1.75,0.92,silver)
-		wing(exterior,s,15.0,39.0,-5.2,12.2,10.4,3.4,-1.70,0.62,silver)
+		wing(exterior,s,2.1,15.0,-10.0,-5.2,17.0,10.4,-1.75,0.92,silver,[[4.2,14.6,0.64]])
+		wing(exterior,s,15.0,39.0,-5.2,12.2,10.4,3.4,-1.70,0.62,silver,[[20.0,37.6,0.65]])
 		var a := attached_panel(s,20.0,37.6,-1.575,11.185,8.942,3.808,-1.69,-1.65,0.20,0.70,1.015,silver)
 		if s<0.0:
 			aileron_l = a

@@ -92,7 +92,7 @@ func run() -> void:
 	await process_frame
 	var world := preload("res://flight.tscn").instantiate()
 	root.add_child(world)
-	for index in range(10):
+	for index in range(12):
 		world.call("choose_aircraft",index)
 		var selected: Node3D = world.get("plane")
 		check(is_instance_valid(selected) and selected.get("contact_meshes").size()>0,"Aircraft selection model "+str(index))

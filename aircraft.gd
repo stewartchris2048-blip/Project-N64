@@ -213,6 +213,11 @@ func register_contact(severity: float) -> void:
 func solve_ground(was_grounded: bool, delta: float) -> void:
 	# Every pose is projected above the ground using transformed mesh bounds.
 	# This also catches a complete crossing between physics frames.
+	# Above every model's decorative bounds, skip costly exact vertex contact tests.
+	if not was_grounded and global_position.y>160.0:
+		on_ground = false
+		last_clearance = maxf(0.0,global_position.y-ground_height)
+		return
 	var gap: float = clearance()
 	if gap<=CONTACT_SKIN or (was_grounded and velocity.y<=0.0):
 		var incoming: float = maxf(-velocity.y,0.0)
@@ -349,7 +354,7 @@ func shape(parent: Node3D, points: PackedVector3Array, faces: Array, m: Material
 func loft(parent: Node3D, sections: Array, m: Material) -> void:
 	var points := PackedVector3Array()
 	var faces: Array = []
-	const SIDES: int = 40
+	const SIDES: int = 56
 	for section in sections:
 		for i in range(SIDES):
 			var a: float = TAU*float(i)/float(SIDES)
@@ -369,7 +374,31 @@ func loft(parent: Node3D, sections: Array, m: Material) -> void:
 	var section_node: Node = parent.get_child(parent.get_child_count()-1)
 	section_node.name = "Fuselage" if parent==exterior and parent.get_child_count()==1 else "CurvedSection_%03d" % parent.get_child_count()
 
-func wing(parent: Node3D, side: float, root_x: float, tip_x: float, root_z: float, tip_z: float, root_chord: float, tip_chord: float, y: float, thickness: float, m: Material) -> void:
+func wing(parent: Node3D, side: float, root_x: float, tip_x: float, root_z: float, tip_z: float, root_chord: float, tip_chord: float, y: float, thickness: float, m: Material, cuts: Array = []) -> void:
+	# Artwork cutouts: subdivide the span at each moving panel's edges.
+	# The solid wing ends before the hinge only in those spans.
+	if cuts.is_empty():
+		wing_piece(parent,side,root_x,tip_x,root_z,tip_z,root_chord,tip_chord,y,thickness,m,y+0.05)
+		return
+	var stations: Array[float] = [root_x,tip_x]
+	for cut in cuts:
+		stations.append(clampf(float(cut[0]),root_x,tip_x))
+		stations.append(clampf(float(cut[1]),root_x,tip_x))
+	stations.sort()
+	for i in range(stations.size()-1):
+		var x0: float = stations[i]
+		var x1: float = stations[i+1]
+		if x1-x0<0.001:
+			continue
+		var fraction: float = 1.0
+		for cut in cuts:
+			if (x0+x1)*0.5>float(cut[0]) and (x0+x1)*0.5<float(cut[1]):
+				fraction = minf(fraction,float(cut[2]))
+		var t0: float = inverse_lerp(root_x,tip_x,x0)
+		var t1: float = inverse_lerp(root_x,tip_x,x1)
+		wing_piece(parent,side,x0,x1,lerpf(root_z,tip_z,t0),lerpf(root_z,tip_z,t1),lerpf(root_chord,tip_chord,t0)*fraction,lerpf(root_chord,tip_chord,t1)*fraction,y+t0*0.05,thickness*(1.0-t0*0.25),m,y+t1*0.05)
+
+func wing_piece(parent: Node3D, side: float, root_x: float, tip_x: float, root_z: float, tip_z: float, root_chord: float, tip_chord: float, y: float, thickness: float, m: Material, tip_y: float = 0.0) -> void:
 	# Rounded leading edge and tapered trailing edge using a multi-section airfoil.
 	var profile: Array[Vector2] = [Vector2(0.0,0.0),Vector2(0.035,0.38),Vector2(0.14,0.86),Vector2(0.32,1.0),Vector2(0.62,0.66),Vector2(1.0,0.0),Vector2(0.62,-0.20),Vector2(0.28,-0.36),Vector2(0.08,-0.23)]
 	var pts := PackedVector3Array()
@@ -377,7 +406,7 @@ func wing(parent: Node3D, side: float, root_x: float, tip_x: float, root_z: floa
 	for station in range(4):
 		var t: float = float(station)/3.0
 		for v in profile:
-			pts.append(Vector3(lerpf(root_x,tip_x,t)*side,y+t*0.05+v.y*thickness*(1.0-t*0.25),lerpf(root_z,tip_z,t)+v.x*lerpf(root_chord,tip_chord,t)))
+			pts.append(Vector3(lerpf(root_x,tip_x,t)*side,lerpf(y,tip_y,t)+v.y*thickness*(1.0-t*0.25),lerpf(root_z,tip_z,t)+v.x*lerpf(root_chord,tip_chord,t)))
 	var n: int = profile.size()
 	for station in range(3):
 		for i in range(n):
@@ -405,12 +434,12 @@ func attached_panel(side: float, x0: float, x1: float, z0: float, z1: float, c0:
 	exterior.add_child(pivot,true)
 	var inverse: Transform3D = pivot.transform.affine_inverse()
 	var corners := PackedVector3Array([
-		hinge0+Vector3(0,thickness*0.5,-c0*0.045),
-		hinge1+Vector3(0,thickness*0.5,-c1*0.045),
+		hinge0+Vector3(0,thickness*0.5,-c0*0.012),
+		hinge1+Vector3(0,thickness*0.5,-c1*0.012),
 		Vector3(side*x1,y1+thickness*0.5,z1+c1*end_fraction),
 		Vector3(side*x0,y0+thickness*0.5,z0+c0*end_fraction),
-		hinge0+Vector3(0,-thickness*0.5,-c0*0.045),
-		hinge1+Vector3(0,-thickness*0.5,-c1*0.045),
+		hinge0+Vector3(0,-thickness*0.5,-c0*0.012),
+		hinge1+Vector3(0,-thickness*0.5,-c1*0.012),
 		Vector3(side*x1,y1-thickness*0.5,z1+c1*end_fraction),
 		Vector3(side*x0,y0-thickness*0.5,z0+c0*end_fraction)])
 	for i in range(corners.size()):
@@ -567,7 +596,7 @@ func build_model() -> void:
 		skin_panel(exterior,fuselage_sections,s,-0.14,-1.45,0.055,0.34,dark)
 		box(exterior,Vector3(s*5.45,0.78,-0.39),Vector3(0.11,0.12,0.28),material(Color("#c83f39") if s<0.0 else Color("#42a96e")))
 		skin_panel(exterior,fuselage_sections,s,-0.14,-0.12,0.10,1.55,blue)
-		wing(exterior,s,0.12,5.45,-0.92,-0.62,1.55,1.04,0.72,0.14,cream)
+		wing(exterior,s,0.12,5.45,-0.92,-0.62,1.55,1.04,0.72,0.14,cream,[[0.65,2.45,0.63],[2.5,5.05,0.65]])
 		wing(exterior,s,5.12,5.45,-0.63,-0.62,1.10,1.04,0.74,0.15,blue)
 		strut(Vector3(s*0.46,-0.19,0.42),Vector3(s*3.20,0.77,-0.28),metal)
 		wing(exterior,s,0.05,1.70,2.03,2.30,0.78,0.52,0.19,0.08,cream)
@@ -661,7 +690,7 @@ func read_attitude() -> void:
 		heading = atan2(basis.z.x,basis.z.z)
 
 func rotate_flight(input: Vector3, authority: float, delta: float) -> void:
-	var response: float = 1.0-exp(-delta*2.8)
+	var response: float = 1.0-exp(-delta*(3.5 if input.length_squared()>0.01 else 4.5))
 	roll_rate = lerpf(roll_rate,input.y*game_roll*authority,response)
 	pitch_rate = lerpf(pitch_rate,input.x*game_pitch*authority,response)
 	# Rudder is a modest local-axis input, not a direct turn of the travel vector.
@@ -770,12 +799,12 @@ func _physics_process(delta: float) -> void:
 	position += velocity*delta
 	if maxf(absf(position.x),absf(position.z))>79000.0 or absf(position.y)>30000.0 or not position.is_finite():
 		reset(false)
-	aileron_l.rotation.x = -input.y*0.38
-	aileron_r.rotation.x = input.y*0.38
-	elevator.rotation.x = -input.x*0.35
-	rudder.rotation.y = input.z*0.38
+	aileron_l.rotation.x = lerpf(aileron_l.rotation.x,-input.y*0.38,1.0-exp(-delta*12.0))
+	aileron_r.rotation.x = lerpf(aileron_r.rotation.x,input.y*0.38,1.0-exp(-delta*12.0))
+	elevator.rotation.x = lerpf(elevator.rotation.x,-input.x*0.35,1.0-exp(-delta*12.0))
+	rudder.rotation.y = lerpf(rudder.rotation.y,input.z*0.38,1.0-exp(-delta*12.0))
 	for f in flaps:
-		f.rotation.x = -flap*0.45
+		f.rotation.x = move_toward(f.rotation.x,-flap*0.45,delta*0.8)
 	if propeller!=null:
 		propeller.rotation.z = fposmod(propeller.rotation.z+delta*(5.0+throttle*80.0),TAU)
 	sync_aircraft_visuals(delta)

@@ -137,12 +137,12 @@ func build_model() -> void:
 		if not jet_style:
 			skin_panel(exterior,sections,s,0.48,-6.2,0.38,0.75,glass,true)
 		if delta_style:
-			wing(exterior,s,0.15,span,-6.9,4.2,13.4,1.65,wing_y,0.23,paint)
+			wing(exterior,s,0.15,span,-6.9,4.2,13.4,1.65,wing_y,0.23,paint,[[lerpf(0.15,span,0.12),lerpf(0.15,span,0.55),0.67],[lerpf(0.15,span,0.57),lerpf(0.15,span,0.94),0.65]])
 		elif jet_style:
-			wing(exterior,s,0.45,span,-3.0,1.5,7.8,1.15,wing_y,0.22,paint)
+			wing(exterior,s,0.45,span,-3.0,1.5,7.8,1.15,wing_y,0.22,paint,[[lerpf(0.45,span,0.12),lerpf(0.45,span,0.55),0.67],[lerpf(0.45,span,0.57),lerpf(0.45,span,0.94),0.65]])
 		else:
-			wing(exterior,s,0.60,3.8,-2.4,-1.4,4.0,2.8,wing_y,0.25,paint)
-			wing(exterior,s,3.8,span,-1.4,1.1,2.8,0.95,wing_y,0.17,paint)
+			wing(exterior,s,0.60,3.8,-2.4,-1.4,4.0,2.8,wing_y,0.25,paint,[[0.9,3.65,0.64]])
+			wing(exterior,s,3.8,span,-1.4,1.1,2.8,0.95,wing_y,0.17,paint,[[4.1,7.65,0.64]])
 		if not delta_style:
 			wing(exterior,s,0.15,2.8,5.4,6.3,2.0,0.7,2.35 if variant==0 else 0.36,0.12,paint)
 		if variant==1 or variant==2:

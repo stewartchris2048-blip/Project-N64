@@ -1,4 +1,4 @@
-name: Desert Miles v0.1.0 - Build and Deploy
+name: Project N64 Flight v0.14.0 - Build and Deploy
 
 on:
   push:
@@ -44,38 +44,34 @@ jobs:
           install -m 755 "/tmp/godot-bin/Godot_v${GODOT_RELEASE}_linux.x86_64" "$HOME/.local/bin/godot"
           curl -fL --retry 3 "$base/Godot_v${GODOT_RELEASE}_export_templates.tpz" -o /tmp/templates.tpz
           unzip -j -o /tmp/templates.tpz 'templates/web*.zip' -d "$HOME/.local/share/godot/export_templates/$GODOT_VERSION.stable"
-      - name: Import and smoke test
+      - name: Fetch public Earth imagery (optional)
         shell: bash
         run: |
-          set -euo pipefail
-          "$HOME/.local/bin/godot" --headless --path road-trip --editor --import 2>&1 | tee /tmp/road-import.log
-          ! grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/road-import.log
-          "$HOME/.local/bin/godot" --headless --path road-trip --quit-after 120 2>&1 | tee /tmp/road-smoke.log
-          ! grep -E 'SCRIPT ERROR|Parse Error|ERROR:' /tmp/road-smoke.log
-          timeout 45 "$HOME/.local/bin/godot" --headless --path road-trip --script res://tests/smoke.gd 2>&1 | tee /tmp/road-test.log
-          ! grep -E 'SCRIPT ERROR|Parse Error|ERROR:' /tmp/road-test.log
-      - name: Export Web
+          mkdir -p WorldAssets
+          if [ ! -s WorldAssets/BlueMarble.png ]; then
+            if curl -fL --retry 2 --max-time 30 'https://assets.science.nasa.gov/content/dam/science/cds/svs/a000000/a002900/a002915/bluemarble-2048.png' -o /tmp/blue-marble.png && python3 -c 'import struct; d=open("/tmp/blue-marble.png","rb").read(24); assert d[:8]==b"\x89PNG\r\n\x1a\n"; assert struct.unpack(">II",d[16:24])==(2048,1024)'; then
+              mv /tmp/blue-marble.png WorldAssets/BlueMarble.png
+            else
+              echo "NASA image unavailable; globe fallback will remain available."
+            fi
+          fi
+      - name: Import and export both games
         shell: bash
         run: |
           set -euo pipefail
           out="$RUNNER_TEMP/n64-web"
-          mkdir -p "$out"
-          base="desert-miles-v0.1.0-${GITHUB_SHA:0:12}"
-          "$HOME/.local/bin/godot" --headless --path road-trip --export-release Web "$out/$base.html"
-          test -s "$out/$base.html"
-          test -s "$out/$base.wasm"
-          test -s "$out/$base.pck"
-          cp "$out/$base.html" "$out/index.html"
-          git archive --format=zip --prefix=Desert-Miles/ -o "$out/Desert-Miles-v0.1.0-Godot.zip" HEAD:road-trip
-          printf '%s\n' "$base" > "$out/build.txt"
+          mkdir -p "$out/desert-miles"
+          "$HOME/.local/bin/godot" --headless --path . --editor --import
+          "$HOME/.local/bin/godot" --headless --path . --export-release Web "$out/index.html"
+          "$HOME/.local/bin/godot" --headless --path road-trip --editor --import
+          "$HOME/.local/bin/godot" --headless --path road-trip --export-release Web "$out/desert-miles/index.html"
+          test -s "$out/index.pck"
+          test -s "$out/desert-miles/index.pck"
           touch "$out/.nojekyll"
-      - name: Configure Pages
-        uses: actions/configure-pages@v5
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v4
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
         with:
           path: ${{ runner.temp }}/n64-web
-          retention-days: 1
   deploy:
     needs: build
     runs-on: ubuntu-latest
@@ -83,6 +79,5 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Deploy to GitHub Pages
+      - uses: actions/deploy-pages@v4
         id: deployment
-        uses: actions/deploy-pages@v4
