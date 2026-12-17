@@ -1,4 +1,4 @@
-name: Project N64 Flight v0.13.0 - Build and Deploy
+name: Project N64 Flight v0.13.1 - Build and Deploy
 
 on:
   push:
@@ -69,12 +69,12 @@ jobs:
         run: |
           set -euo pipefail
           git add AircraftModels WorldAssets
-          mkdir -p "$RUNNER_TEMP/Project-N64-v0.13.0"
-          git ls-files -z | tar --null -T - -cf - | tar -xf - -C "$RUNNER_TEMP/Project-N64-v0.13.0"
+          mkdir -p "$RUNNER_TEMP/Project-N64-v0.13.1"
+          git ls-files -z | tar --null -T - -cf - | tar -xf - -C "$RUNNER_TEMP/Project-N64-v0.13.1"
       - uses: actions/upload-artifact@v4
         with:
-          name: Project-N64-v0.13.0-Editable-Godot
-          path: ${{ runner.temp }}/Project-N64-v0.13.0/
+          name: Project-N64-v0.13.1-Editable-Godot
+          path: ${{ runner.temp }}/Project-N64-v0.13.1/
           include-hidden-files: true
           retention-days: 30
       - name: Import and smoke test
@@ -128,7 +128,7 @@ jobs:
           test -s "$out/$base.pck"
           grep -F "$base" "$out/$base.html"
           cp "$out/$base.html" "$out/index.html"
-          git archive --format=zip --prefix=Project-N64-v0.13.0/ -o "$out/Project-N64-v0.13.0-Godot.zip" HEAD
+          git archive --format=zip --prefix=Project-N64-v0.13.1/ -o "$out/Project-N64-v0.13.1-Godot.zip" HEAD
           printf '%s\n' "$base" > "$out/build.txt"
           echo "Direct build URL: https://stewartchris2048-blip.github.io/Project-N64/$base.html" >> "$GITHUB_STEP_SUMMARY"
           touch "$RUNNER_TEMP/n64-web/.nojekyll"

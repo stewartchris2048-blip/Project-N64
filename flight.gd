@@ -198,7 +198,7 @@ func build_selector() -> void:
 	altitude_input.get_line_edit().add_theme_font_size_override("font_size",12)
 	menu_layer.add_child(altitude_input)
 	var globe_button := Button.new()
-	globe_button.text = "EARTH VIEW"
+	globe_button.text = "EARTH FLIGHT"
 	globe_button.position = Vector2(517,31)
 	globe_button.size = Vector2(104,30)
 	globe_button.add_theme_font_size_override("font_size",10)
@@ -537,7 +537,7 @@ func build_hud() -> void:
 	hud_layer.scale = Vector2(2,2)
 	add_child(hud_layer)
 	panel(hud_layer,Vector2(8,8),Vector2(156,86))
-	label(hud_layer,Vector2(14,10),"PROJECT N64  /  V0.13.0",10)
+	label(hud_layer,Vector2(14,10),"PROJECT N64  /  V0.13.1",10)
 	hud = label(hud_layer,Vector2(14,24),"",12)
 	hud.add_theme_constant_override("line_spacing",0)
 	panel(hud_layer,Vector2(491,8),Vector2(141,73))

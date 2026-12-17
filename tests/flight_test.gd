@@ -128,6 +128,16 @@ func run() -> void:
 	world.call("orbit_by",TAU+0.7,0.4)
 	check(bool(world.get("orbit_mode")),"Orbit mode active")
 	check(absf(float(world.get("orbit_azimuth")))<=PI,"Orbit wraps without angular limit")
+	world.call("open_globe")
+	var tour: CanvasLayer = world.get("globe_view")
+	check(is_instance_valid(tour),"Separate Earth sightseeing scene")
+	var initial: Vector3 = tour.get("radial")
+	tour.call("advance_tour",1.0,0.0)
+	check(not (tour.get("radial") as Vector3).is_equal_approx(initial),"Sightseeing moves")
+	tour.call("update_camera")
+	check((tour.get("camera") as Camera3D).position.length()>10.0,"Camera stays above miniature globe")
+	world.call("close_globe")
+	await process_frame
 	world.get("altitude_input").value = 5000.0
 	world.call("start_flight")
 	check(float(world.get("plane").position.y)>1500.0,"Custom practice height")
