@@ -1,8 +1,9 @@
 extends "res://airliner.gd"
 # Original fictional, non-combat research jet artwork. Its super-speed effect
 # is an arcade travel multiplier, not an aerodynamic model.
-const ARCADE_MAX_SPEED: float = 1020.0
+const ARCADE_MAX_SPEED: float = 10200.0
 var super_speed: float = 0.0
+var arcade_cap: float = ARCADE_MAX_SPEED
 
 func model_scene_path() -> String:
 	return "res://AircraftModels/StratosX3.tscn"
@@ -10,6 +11,7 @@ func model_scene_path() -> String:
 func _ready() -> void:
 	super._ready()
 	aircraft_name = "STRATOS-X3"
+	loop_arcade_world = true
 	chase_distance = 42.0
 	chase_height = 9.0
 	reset(false)
@@ -22,16 +24,22 @@ func game_travel_velocity() -> Vector3:
 	if on_ground or disabled or velocity.length_squared()<0.001:
 		return velocity
 	var horizontal := Vector3(velocity.x,0,velocity.z)
-	var target: float = maxf(horizontal.length(),ARCADE_MAX_SPEED*super_speed)
+	var target: float = lerpf(horizontal.length(),arcade_cap,super_speed)
 	if horizontal.length_squared()>0.001:
 		horizontal = horizontal.normalized()*target
-	return Vector3(horizontal.x,velocity.y,horizontal.z).limit_length(ARCADE_MAX_SPEED)
+	return Vector3(horizontal.x,velocity.y,horizontal.z).limit_length(arcade_cap)
 
 func sync_aircraft_visuals(delta: float) -> void:
 	super.sync_aircraft_visuals(delta)
 	# A fictional game-only fast travel effect, eased in and out.
 	var target: float = 0.0 if on_ground or disabled else smoothstep(0.55,1.0,throttle)
-	super_speed = move_toward(super_speed,target,delta*0.16)
+	# Arcade energy meter: strong stick movement consumes the bonus, releasing
+	# power or maneuvering gradually sheds the extra game travel speed.
+	var activity: float = clampf(absf(pitch_rate)+absf(roll_rate),0.0,1.0)
+	target *= 1.0-activity*0.65
+	if spoilers:
+		target *= 0.20
+	super_speed = lerpf(super_speed,target,1.0-exp(-delta*(0.45 if target>super_speed else 0.75)))
 
 func trim_ring(parent: Node3D, pos: Vector3, radius: float, m: Material) -> void:
 	var ring := TorusMesh.new()

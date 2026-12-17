@@ -1,4 +1,4 @@
-name: Project N64 Flight v0.15.0 - Build and Deploy
+name: Project N64 Flight v0.16.0 - Build and Deploy
 
 on:
   push:
@@ -63,7 +63,7 @@ jobs:
           mkdir -p "$out/desert-miles"
           "$HOME/.local/bin/godot" --headless --path . --script res://tools/bake_aircraft.gd 2>&1 | tee /tmp/bake.log
           ! grep -E 'SCRIPT ERROR|Parse Error|ERROR:' /tmp/bake.log
-          test -s AircraftModels/StratosX3.tscn
+          for model in StratosX3 NovaJet SilverJet Sunbird Barnstormer SkyLiner; do test -s "AircraftModels/$model.tscn"; done
           "$HOME/.local/bin/godot" --headless --path . --editor --import 2>&1 | tee /tmp/flight-import.log
           ! grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/flight-import.log
           timeout 60 "$HOME/.local/bin/godot" --headless --path . --script res://tests/weather_test.gd 2>&1 | tee /tmp/weather-test.log
@@ -72,11 +72,14 @@ jobs:
           timeout 90 "$HOME/.local/bin/godot" --headless --path . --script res://tests/stratos_test.gd 2>&1 | tee /tmp/stratos-test.log
           ! grep -E 'SCRIPT ERROR|Parse Error|ERROR:' /tmp/stratos-test.log
           grep -F 'Stratos and continuous land checks passed' /tmp/stratos-test.log
-          git add AircraftModels/StratosX3.tscn
+          timeout 120 "$HOME/.local/bin/godot" --headless --path . --script res://tests/hangar_test.gd 2>&1 | tee /tmp/hangar-test.log
+          ! grep -E 'SCRIPT ERROR|Parse Error|ERROR:' /tmp/hangar-test.log
+          grep -F 'Hangar and free-look checks passed' /tmp/hangar-test.log
+          git add AircraftModels
           if ! git diff --cached --quiet; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git commit -m "Save editable Stratos-X3 model"
+            git commit -m "Save new editable aircraft models"
             git push origin HEAD:main
           fi
           version="$(sed -n 's/^config\/version="\([^"]*\)"/\1/p' project.godot)"

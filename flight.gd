@@ -9,13 +9,23 @@ const GLOBE = preload("res://globe_view.gd")
 const COASTAL = preload("res://coastal_jet.gd")
 const CARGO = preload("res://cargo_jet.gd")
 const STRATOS = preload("res://stratos_x3.gd")
-const AIRCRAFT_COUNT: int = 13
-const AIRCRAFT_NAMES: Array[String] = ["C172","737-800","BUSINESS JET","TWIN PROP","REGIONAL","JUMBO","FALCON-X","DELTA-X","AURORA-X","SUPERJUMBO","COASTAL JET","CARGO JET","STRATOS-X3"]
+const NOVA = preload("res://nova_jet.gd")
+const SILVER = preload("res://silver_jet.gd")
+const SKYLINER = preload("res://skyliner.gd")
+const BIPLANE = preload("res://biplane.gd")
+const CABIN = preload("res://cockpit_builder.gd")
+const AIRCRAFT_COUNT: int = 18
+const AIRCRAFT_NAMES: Array[String] = ["C172","737-800","BUSINESS JET","TWIN PROP","REGIONAL","JUMBO","FALCON-X","DELTA-X","AURORA-X","SUPERJUMBO","COASTAL JET","CARGO JET","STRATOS-X3","NOVA-X","SILVERSTAR","SUNBIRD","BARNSTORMER","SKYLINER"]
 var plane: Node3D
 var chase: Camera3D
 var cockpit: Camera3D
 var cockpit_geo: Node3D
 var cockpit_mode: bool = false
+var cockpit_yaw: float = 0.0
+var cockpit_pitch: float = 0.0
+var cabin_eye := Vector3.ZERO
+var aircraft_buttons: Array[Button] = []
+var aircraft_detail: Label
 var hud: Label
 var status: Label
 var pad_last: Dictionary = {}
@@ -112,6 +122,13 @@ func spawn_aircraft() -> void:
 		10: plane = COASTAL.new()
 		11: plane = CARGO.new()
 		12: plane = STRATOS.new()
+		13: plane = NOVA.new()
+		14: plane = SILVER.new()
+		15,16:
+			var bi := BIPLANE.new()
+			bi.variant = selected_aircraft-15
+			plane = bi
+		17: plane = SKYLINER.new()
 		_:
 			var extra := EXTRA.new()
 			extra.variant = selected_aircraft-3
@@ -179,6 +196,11 @@ func update_menu() -> void:
 	plane.rotation.y = -0.55
 	plane.call("correct_ground_penetration")
 	choice_label.text = "%02d / %s" % [selected_aircraft+1,AIRCRAFT_NAMES[selected_aircraft]]
+	for i in range(aircraft_buttons.size()):
+		aircraft_buttons[i].set_pressed_no_signal(i==selected_aircraft)
+	if is_instance_valid(aircraft_detail):
+		var category: String = "Classic prop / analogue cabin" if selected_aircraft in [0,15,16] else ("Experimental / free-look canopy" if selected_aircraft in [6,7,8,12,13] else "Civil jet / digital cabin")
+		aircraft_detail.text = category+"\n"+("Extreme arcade boost" if selected_aircraft in [12,13] else "Free flight / sightseeing")
 	orbit_mode = true
 	orbit_azimuth = plane.rotation.y+2.25
 	orbit_elevation = 0.25
@@ -191,45 +213,47 @@ func build_selector() -> void:
 	menu_layer.layer = 5
 	menu_layer.scale = Vector2(2,2)
 	add_child(menu_layer)
-	panel(menu_layer,Vector2(12,12),Vector2(300,55))
-	label(menu_layer,Vector2(20,16),"AIRCRAFT SELECTION",12)
-	choice_label = label(menu_layer,Vector2(20,34),"",15)
-	panel(menu_layer,Vector2(360,12),Vector2(268,70))
-	label(menu_layer,Vector2(368,16),"START HEIGHT (FT) / 0 = RUNWAY",10)
+	panel(menu_layer,Vector2(12,9),Vector2(300,76))
+	label(menu_layer,Vector2(20,13),"PROJECT N64  /  HANGAR",11)
+	choice_label = label(menu_layer,Vector2(20,27),"",18)
+	aircraft_detail = label(menu_layer,Vector2(20,52),"",10)
+	panel(menu_layer,Vector2(332,9),Vector2(296,76))
+	label(menu_layer,Vector2(340,14),"START HEIGHT (FT) / 0 = RUNWAY",10)
 	altitude_input = SpinBox.new()
-	altitude_input.position = Vector2(368,31)
-	altitude_input.size = Vector2(145,30)
+	altitude_input.position = Vector2(340,32)
+	altitude_input.size = Vector2(132,32)
 	altitude_input.min_value = 0.0
 	altitude_input.max_value = 40000.0
 	altitude_input.step = 100.0
-	altitude_input.value = 0.0
 	altitude_input.get_line_edit().add_theme_font_size_override("font_size",12)
 	menu_layer.add_child(altitude_input)
 	var globe_button := Button.new()
-	globe_button.text = "EARTH FLIGHT"
-	globe_button.position = Vector2(517,31)
-	globe_button.size = Vector2(104,30)
-	globe_button.add_theme_font_size_override("font_size",10)
+	globe_button.text = "EARTH TOUR"
+	globe_button.position = Vector2(480,32)
+	globe_button.size = Vector2(138,32)
 	globe_button.pressed.connect(open_globe)
 	menu_layer.add_child(globe_button)
-	panel(menu_layer,Vector2(12,268),Vector2(616,80))
+	panel(menu_layer,Vector2(12,239),Vector2(616,111))
+	label(menu_layer,Vector2(20,241),"AIRCRAFT / 18    |    Drag: preview    Arrows / D-pad: select",10)
 	for i in range(AIRCRAFT_COUNT):
 		var choice := Button.new()
 		choice.text = AIRCRAFT_NAMES[i]
-		choice.position = Vector2(20+float(i%7)*67.0,274+float(i/7)*34.0)
-		choice.size = Vector2(64,30)
-		choice.add_theme_font_size_override("font_size",8)
+		choice.position = Vector2(20+float(i%6)*80.0,257+floorf(float(i)/6.0)*29.0)
+		choice.size = Vector2(77,26)
+		choice.toggle_mode = true
+		choice.add_theme_font_size_override("font_size",9)
 		choice.pressed.connect(choose_aircraft.bind(i))
 		menu_layer.add_child(choice)
-	label(menu_layer,Vector2(497,275),"1-0 / D-pad",10)
-	label(menu_layer,Vector2(497,288),"K: graphics",10)
+		aircraft_buttons.append(choice)
 	var launch := Button.new()
 	launch.text = "FLY"
-	launch.position = Vector2(497,308)
-	launch.size = Vector2(123,30)
+	launch.position = Vector2(505,257)
+	launch.size = Vector2(113,55)
+	launch.add_theme_font_size_override("font_size",18)
 	launch.pressed.connect(start_flight)
 	menu_layer.add_child(launch)
-
+	label(menu_layer,Vector2(509,318),"Enter / Start",10)
+	label(menu_layer,Vector2(509,331),"K: graphics",10)
 
 # Partition pavement into disjoint rectangles, avoiding coplanar intersections.
 func pavement(rects: Array[Rect2], mats: Array[Material]) -> void:
@@ -433,100 +457,32 @@ func build_cameras() -> void:
 	chase.look_at(plane.global_position)
 	chase.make_current()
 	cockpit = Camera3D.new()
-	cockpit.position = Vector3(-0.23,0.48,-0.16)
 	cockpit.fov = 81.0
-	cockpit.near = 0.35
+	cockpit.near = 0.12
 	cockpit.far = 120000.0
 	plane.add_child(cockpit)
 	cockpit_geo = Node3D.new()
+	cockpit_geo.name = "CabinInterior"
 	plane.add_child(cockpit_geo)
-	if selected_aircraft!=0:
-		build_jet_cockpit()
-		if selected_aircraft>=2:
-			# Compact jet cabin: scale existing stylized digital panel around eye point.
-			var old_eye: Vector3 = cockpit.position
-			var new_eye := Vector3(-0.30,0.55,-5.7)
-			if selected_aircraft>=3:
-				var model_scale: float = plane.get("exterior").scale.x
-				new_eye = Vector3(0.0 if selected_aircraft>=6 else -0.28,0.60,-5.0)*model_scale
-			if selected_aircraft==9:
-				new_eye = Vector3(-0.8,1.6,-30.2)
-			if selected_aircraft==10:
-				new_eye = Vector3(-0.35,0.65,-7.4)
-			if selected_aircraft==11:
-				new_eye = Vector3(-0.75,1.1,-20.2)
-			if selected_aircraft==12:
-				new_eye = Vector3(0.0,0.83,-5.4)
-			cockpit_geo.scale = Vector3.ONE*0.50
-			cockpit_geo.position = new_eye-old_eye*0.50
-			cockpit.position = new_eye
-		cockpit_geo.visible = false
-		return
-	var dark := mat(Color("#252a30"))
-	var trim := mat(Color("#d8d6c8"))
-	box(cockpit_geo,Vector3(0,0.09,-0.76),Vector3(1.08,0.26,0.52),dark)
-	box(cockpit_geo,Vector3(0,0.20,-0.68),Vector3(1.08,0.09,0.24),dark)
-	box(cockpit_geo,Vector3(0,0.78,-0.45),Vector3(1.17,0.10,1.1),trim)
-	for s in [-1.0,1.0]:
-		box(cockpit_geo,Vector3(s*0.54,0.45,-0.83),Vector3(0.055,0.68,0.07),trim)
-		box(cockpit_geo,Vector3(s*0.54,0.10,-0.1),Vector3(0.07,0.3,1.4),trim)
-	for i in range(5):
-		var dial := CylinderMesh.new()
-		dial.top_radius = 0.067
-		dial.bottom_radius = 0.067
-		dial.height = 0.015
-		dial.radial_segments = 24
-		var n := MeshInstance3D.new()
-		n.mesh = dial
-		n.material_override = dark
-		n.rotation.x = PI/2
-		n.position = Vector3(-0.41+float(i)*0.20,0.12,-0.49)
-		cockpit_geo.add_child(n)
-		var needle := Node3D.new()
-		needle.position = n.position+Vector3.BACK*0.013
-		cockpit_geo.add_child(needle)
-		box(needle,Vector3(0,0.025,0),Vector3(0.006,0.055,0.006),trim)
-		needles.append(needle)
-	for i in range(7):
-		box(cockpit_geo,Vector3(-0.28+float(i)*0.09,0.02,-0.48),Vector3(0.025,0.025,0.035),trim)
-	var yoke := TorusMesh.new()
-	yoke.inner_radius = 0.083
-	yoke.outer_radius = 0.108
-	yoke.rings = 24
-	yoke.ring_segments = 8
-	var yoke_instance := MeshInstance3D.new()
-	yoke_instance.mesh = yoke
-	yoke_instance.rotation.x = PI/2
-	yoke_instance.position = Vector3(-0.23,0.18,-0.31)
-	yoke_instance.material_override = dark
-	cockpit_geo.add_child(yoke_instance)
+	var style: int = 1
+	var eyes: Array[Vector3] = [Vector3(-0.23,0.48,-0.16),Vector3(-0.58,1.02,-14.4),Vector3(-0.30,0.55,-5.7),Vector3(-0.28,0.60,-5.0),Vector3(-0.28,0.60,-6.75),Vector3(-0.45,0.9,-10.7),Vector3(0,0.6,-4.1),Vector3(0,0.6,-6.5),Vector3(0,0.6,-5.25),Vector3(-0.8,1.6,-30.2),Vector3(-0.35,0.65,-7.4),Vector3(-0.75,1.1,-20.2),Vector3(0,0.83,-5.4),Vector3(0,0.78,-6.15),Vector3(-0.30,0.55,-4.95),Vector3(-0.16,0.48,-0.35),Vector3(-0.16,0.48,-0.35),Vector3(-0.68,1.15,-19.5)]
+	cabin_eye = eyes[selected_aircraft]
+	var cabin_scale: float = 1.0
+	if selected_aircraft in [0,15,16]:
+		style = 0
+		cabin_scale = 0.78
+	elif selected_aircraft in [6,7,8,12,13]:
+		style = 2
+		cabin_scale = 0.80
+	elif selected_aircraft in [1,5,9,11,17]:
+		cabin_scale = 1.18
+	cockpit_geo.position = cabin_eye
+	cockpit_geo.scale = Vector3.ONE*cabin_scale
+	CABIN.new().build(self,cockpit_geo,style)
+	cockpit.position = cabin_eye
+	cockpit_yaw = 0.0
+	cockpit_pitch = 0.0
 	cockpit_geo.visible = false
-
-func build_jet_cockpit() -> void:
-	cockpit.position = Vector3(-0.58,1.02,-14.4)
-	var dark := mat(Color("#292e35"))
-	var trim := mat(Color("#777d83"))
-	var screen := mat(Color("#183440"))
-	box(cockpit_geo,Vector3(0,0.38,-15.35),Vector3(2.75,0.72,0.55),dark)
-	box(cockpit_geo,Vector3(0,0.81,-15.45),Vector3(2.82,0.12,0.55),trim)
-	box(cockpit_geo,Vector3(0,1.75,-15.1),Vector3(2.65,0.15,1.20),trim)
-	for s in [-1.0,1.0]:
-		box(cockpit_geo,Vector3(s*1.26,1.23,-15.45),Vector3(0.10,1.05,0.13),trim)
-		box(cockpit_geo,Vector3(s*1.35,0.43,-14.3),Vector3(0.13,0.68,1.80),dark)
-	box(cockpit_geo,Vector3(0,1.23,-15.5),Vector3(0.09,1.0,0.12),trim)
-	for i in range(5):
-		var x: float = -1.05+float(i)*0.51
-		box(cockpit_geo,Vector3(x,0.48,-15.065),Vector3(0.46,0.42,0.03),screen)
-		var display := Label3D.new()
-		display.font_size = 24
-		display.pixel_size = 0.006
-		display.modulate = Color("#91d6bf")
-		display.position = Vector3(x,0.48,-15.04)
-		cockpit_geo.add_child(display)
-		jet_displays.append(display)
-	box(cockpit_geo,Vector3(0,0.20,-14.55),Vector3(0.40,0.35,0.85),dark)
-	for s in [-1.0,1.0]:
-		box(cockpit_geo,Vector3(s*0.09,0.43,-14.68),Vector3(0.06,0.22,0.06),trim)
 
 func label(parent: Node, pos: Vector2, value: String, size: int) -> Label:
 	var l := Label.new()
@@ -554,7 +510,7 @@ func build_hud() -> void:
 	hud_layer.scale = Vector2(2,2)
 	add_child(hud_layer)
 	panel(hud_layer,Vector2(8,8),Vector2(156,86))
-	label(hud_layer,Vector2(14,10),"PROJECT N64  /  V0.15.0",10)
+	label(hud_layer,Vector2(14,10),"PROJECT N64  /  V0.16.0",10)
 	hud = label(hud_layer,Vector2(14,24),"",12)
 	hud.add_theme_constant_override("line_spacing",0)
 	panel(hud_layer,Vector2(491,8),Vector2(141,73))
@@ -564,8 +520,8 @@ func build_hud() -> void:
 	damage_label = label(hud_layer,Vector2(497,58),"",10)
 	weather_label = label(hud_layer,Vector2(14,108),"",10)
 	panel(hud_layer,Vector2(8,321),Vector2(624,31))
-	controls_label = label(hud_layer,Vector2(14,322),"W/S pitch  A/D roll  Q/E yaw  Shift/Ctrl power  Drag/arrows: orbit  K graphics",10)
-	label(hud_layer,Vector2(14,335),"Space brake  F flaps  G gear  B spoilers  C view  V orbit  +/- zoom  M aircraft",10)
+	controls_label = label(hud_layer,Vector2(14,322),"W/S pitch  A/D roll  Q/E yaw  Shift/Ctrl power  Drag/arrows: look  K graphics",10)
+	label(hud_layer,Vector2(14,335),"Space brake  F flaps  G gear  B spoilers  C view  V recenter/orbit  +/- zoom  M aircraft",10)
 
 func toggle_graphics() -> void:
 	graphics_high = not graphics_high
@@ -605,11 +561,21 @@ func enable_orbit() -> void:
 		chase.make_current()
 
 func orbit_by(horizontal: float, vertical: float) -> void:
+	if cockpit_mode:
+		cockpit_yaw = clampf(cockpit_yaw+horizontal,-2.55,2.55)
+		cockpit_pitch = clampf(cockpit_pitch-vertical,-1.15,1.15)
+		cockpit.rotation = Vector3(cockpit_pitch,cockpit_yaw,0)
+		return
 	enable_orbit()
 	orbit_azimuth = wrapf(orbit_azimuth+horizontal,-PI,PI)
 	orbit_elevation = clampf(orbit_elevation+vertical,-1.20,1.35)
 
 func toggle_orbit() -> void:
+	if cockpit_mode:
+		cockpit_yaw = 0.0
+		cockpit_pitch = 0.0
+		cockpit.rotation = Vector3.ZERO
+		return
 	if orbit_mode and not selecting:
 		orbit_mode = false
 	else:
@@ -627,7 +593,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		if event.button_index==MOUSE_BUTTON_LEFT or event.button_index==MOUSE_BUTTON_RIGHT:
 			orbit_drag = event.pressed
-			if orbit_drag:
+			if orbit_drag and not cockpit_mode:
 				enable_orbit()
 			get_viewport().set_input_as_handled()
 		if event.pressed and event.button_index==MOUSE_BUTTON_WHEEL_UP:
@@ -717,9 +683,9 @@ func _process(delta: float) -> void:
 	var climb: Vector3 = plane.get("velocity")
 	hud.text = "SPD %03d KT\nALT %05d FT\nPWR %03d%%   FLAP %d\nV/S %+05d FPM" % [roundi(speed*1.94384),roundi(maxf(0.0,float(plane.get("last_clearance")))*3.28084),roundi(float(plane.get("throttle"))*100.0),int(plane.get("flap_index")),roundi(climb.y*196.85)]
 	weather_label.text = "WIND  %s" % ("GUSTY" if float(plane.get("wind_activity"))>0.60 else ("BREEZY" if float(plane.get("wind_activity"))>0.30 else "CALM"))
-	if selected_aircraft==12:
+	if selected_aircraft in [12,13]:
 		weather_label.text += "\nMACH %.2f  /  ARCADE" % (speed/340.0)
-	camera_label.text = "COCKPIT" if cockpit_mode else ("ORBIT" if orbit_mode else "CHASE")
+	camera_label.text = "COCKPIT / LOOK" if cockpit_mode else ("ORBIT" if orbit_mode else "CHASE")
 	var damage: float = float(plane.get("damage"))
 	damage_label.text = "RESET: R / B" if plane.get("disabled") else ("LANDING ASSIST" if float(plane.get("landing_assist_time"))>0.0 else ("DAMAGE %02d%%" % roundi(damage*100.0) if damage>0.0 else "AIRFRAME OK"))
 	damage_label.add_theme_color_override("font_color",Color("#ffba85") if damage>0.0 else Color("#b8d5cb"))

@@ -2,6 +2,7 @@ extends Node3D
 # Lightweight fictionalized C172-style aircraft for an arcade flight game.
 const GROUND_HEIGHT: float = 1.10
 var velocity := Vector3.ZERO
+var loop_arcade_world: bool = false
 # Stylized weather state and game feel; not an aerodynamic or training model.
 var weather_clock: float = 0.0
 var wind_drift := Vector3.ZERO
@@ -838,8 +839,15 @@ func _physics_process(delta: float) -> void:
 		# Brief game-only settling state; normal control returns automatically.
 		velocity.y = minf(velocity.y,0.0)
 	position += game_travel_velocity()*delta
-	if maxf(absf(position.x),absf(position.z))>79000.0 or absf(position.y)>30000.0 or not position.is_finite():
+	if not position.is_finite() or absf(position.y)>30000.0:
 		reset(false)
+	elif maxf(absf(position.x),absf(position.z))>79000.0:
+		if loop_arcade_world and not on_ground:
+			position.x = wrapf(position.x,-79000.0,79000.0)
+			position.z = wrapf(position.z,-79000.0,79000.0)
+			reset_physics_interpolation()
+		else:
+			reset(false)
 	aileron_l.rotation.x = lerpf(aileron_l.rotation.x,-input.y*0.38,1.0-exp(-delta*12.0))
 	aileron_r.rotation.x = lerpf(aileron_r.rotation.x,input.y*0.38,1.0-exp(-delta*12.0))
 	elevator.rotation.x = lerpf(elevator.rotation.x,-input.x*0.35,1.0-exp(-delta*12.0))

@@ -15,7 +15,7 @@ func run() -> void:
 	p.reset(true)
 	p.super_speed = 1.0
 	p.velocity = Vector3(0,0,-100)
-	assert(is_equal_approx(p.speed_mps(),1020.0))
+	assert(is_equal_approx(p.speed_mps(),10200.0))
 	p.reset(false)
 	assert(is_zero_approx(p.super_speed))
 	print("Stratos and continuous land checks passed")
