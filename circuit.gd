@@ -428,7 +428,7 @@ func label(parent: Node, pos: Vector2, text_value: String, font: int) -> Label:
 func build_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
-	label(layer,Vector2(7,4),"SWITCHBACK PARK / V0.1.4" if drift_track else "COASTAL CIRCUIT / V0.1.4",10)
+	label(layer,Vector2(7,4),"SWITCHBACK PARK / V0.2.0" if drift_track else "COASTAL CIRCUIT / V0.2.0",10)
 	if car.get("drift_mode"):
 		drift_label = label(layer,Vector2(7,30),"ANGLE 00",10)
 	lap_label = label(layer,Vector2(7,17),"LAP 1",11)
@@ -480,7 +480,7 @@ func _process(delta: float) -> void:
 		var lateral: float = car.linear_velocity.dot(car.global_basis.x)
 		var longitudinal: float = car.linear_velocity.dot(-car.global_basis.z)
 		var angle_deg: float = rad_to_deg(atan2(absf(lateral),maxf(absf(longitudinal),0.5)))
-		var arcade: float = absf(float(car.get("arcade_slide")))
+		var arcade: float = float(car.get("drift_factor"))
 		drift_label.text = "SLIDE %02d%%%s" % [roundi(arcade*100.0),"  HB" if car.get("handbrake") else ""]
 	var steer: float = car.get("steer")
 	wheel.rotation.z = lerpf(wheel.rotation.z,steer*2.4,1.0-exp(-12.0*delta))
@@ -489,9 +489,13 @@ func _process(delta: float) -> void:
 	if upright_forward.length_squared()<0.001:
 		upright_forward = Vector3.FORWARD
 	upright_forward = upright_forward.normalized()
-	var target: Vector3 = car.global_position-upright_forward*(5.5+speed*0.025)+Vector3.UP*(1.85+speed*0.005)
+	var cam_dir: Vector3 = upright_forward
+	var flat_vel := Vector3(car.linear_velocity.x,0.0,car.linear_velocity.z)
+	if flat_vel.length()>2.0 and flat_vel.dot(upright_forward)>0.0:
+		cam_dir = upright_forward.slerp(flat_vel.normalized(),float(car.get("drift_factor"))*0.45).normalized()
+	var target: Vector3 = car.global_position-cam_dir*(5.5+speed*0.025)+Vector3.UP*(1.85+speed*0.005)
 	chase.global_position = chase.global_position.lerp(target,1.0-exp(-7.0*delta))
-	chase.look_at(car.global_position+upright_forward*2.0+Vector3.UP*0.35,Vector3.UP)
+	chase.look_at(car.global_position+cam_dir*2.0+Vector3.UP*0.35,Vector3.UP)
 	chase.fov = lerpf(72.0,86.0,clampf(speed/65.0,0.0,1.0))
 	cockpit.fov = lerpf(78.0,86.0,clampf(speed/65.0,0.0,1.0))
 	speed_label.text = "%03d MPH" % roundi(speed*2.236936)
